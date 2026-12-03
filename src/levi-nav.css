@@ -285,3 +285,5 @@ button.metric-card.levi-spoke .metric-trend { display: inline-flex; align-items:
 /* Reduce motion (Settings → Appearance) */
 :root[data-reduce-motion="on"] *, :root[data-reduce-motion="on"] *::before, :root[data-reduce-motion="on"] *::after { animation: none !important; transition: none !important; }
 :root[data-reduce-motion="on"]::view-transition-group(*), :root[data-reduce-motion="on"]::view-transition-old(*), :root[data-reduce-motion="on"]::view-transition-new(*) { animation: none !important; }
+.settings-control input:not([type="range"]), .settings-control select { width: 100%; height: 36px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--levi-border-subtle); border-radius: 8px; background: var(--levi-surface-2); color: var(--levi-text-primary); }
+.settings-control input:focus-visible, .settings-control select:focus-visible { outline: none; border-color: var(--levi-crimson); box-shadow: var(--levi-focus-ring); }
