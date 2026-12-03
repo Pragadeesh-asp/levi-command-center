@@ -15,7 +15,7 @@ export interface LeviOsToday {
 export const LEVI_OS_CHANGED = 'levi:os-connection-changed'
 export const getLeviOsToday = () => invoke<LeviOsToday | null>('levi_os_today')
 
-/** "2 of 3 missions, 1 of 2 habits" — what is left in LEVI OS today. */
+/** "2 of 3 missions, 1 of 2 habits" — what is left in LEVI Leveling today. */
 export function todaySummary(today: LeviOsToday): string {
   const done = today.missions.filter(m => m.status === 'completed').length
   const habits = today.habits.filter(h => h.done).length

@@ -7,7 +7,7 @@ import './today.css'
 
 interface WorkRow { id: string; title: string; overdue: number }
 
-/** Today across apps: work tasks due or in progress here, next to LEVI OS's missions and habits. */
+/** Today across apps: work tasks due or in progress here, next to LEVI Leveling's missions and habits. */
 export function TodayPanel({ db, onNavigate }: { db: Database; onNavigate: (section: string) => void }) {
   const [work, setWork] = useState<WorkRow[]>([])
   const [today, setToday] = useState<LeviOsToday | null>(null)
@@ -38,7 +38,7 @@ export function TodayPanel({ db, onNavigate }: { db: Database; onNavigate: (sect
       </div>
       {today ? <>
         <div><h3>Missions</h3>
-          {today.missions.length ? <ul>{today.missions.map((mission, i) => <li key={i} className={mission.status === 'completed' ? 'is-done' : ''}>{mission.status === 'completed' ? <Check size={12}/> : <Circle size={12}/>}{mission.title}</li>)}</ul> : <p>None planned in LEVI OS.</p>}
+          {today.missions.length ? <ul>{today.missions.map((mission, i) => <li key={i} className={mission.status === 'completed' ? 'is-done' : ''}>{mission.status === 'completed' ? <Check size={12}/> : <Circle size={12}/>}{mission.title}</li>)}</ul> : <p>None planned in LEVI Leveling.</p>}
         </div>
         <div><h3>Habits and side quests</h3>
           {today.habits.length + today.side_quests.length ? <ul>
@@ -46,7 +46,7 @@ export function TodayPanel({ db, onNavigate }: { db: Database; onNavigate: (sect
             {today.side_quests.map((quest, i) => <li key={`q${i}`}><Circle size={12}/>{quest.title}<em>+{quest.xp} XP</em></li>)}
           </ul> : <p>Nothing scheduled.</p>}
         </div>
-      </> : <div className="today-connect"><h3>LEVI OS</h3><p>{error || 'Show your missions and habits here.'}</p><button type="button" className="text-button" onClick={() => onNavigate('Settings')}>{error ? 'Open Settings' : 'Connect LEVI OS'}</button></div>}
+      </> : <div className="today-connect"><h3>LEVI Leveling</h3><p>{error || 'Show your missions and habits here.'}</p><button type="button" className="text-button" onClick={() => onNavigate('Settings')}>{error ? 'Open Settings' : 'Connect LEVI Leveling'}</button></div>}
     </div>
   </section>
 }

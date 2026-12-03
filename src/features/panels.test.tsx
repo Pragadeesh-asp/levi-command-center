@@ -21,7 +21,7 @@ const today: LeviOsToday = {
 beforeEach(() => { invoke.mockReset(); invoke.mockResolvedValue(null); dialog.open.mockReset(); dialog.save.mockReset() })
 
 describe('today across apps', () => {
-  it('puts work that is due next to LEVI OS missions and habits', async () => {
+  it('puts work that is due next to LEVI Leveling missions and habits', async () => {
     invoke.mockResolvedValue(today)
     const { db, exec } = testDatabase()
     exec(`INSERT INTO tasks(id,title,status,priority,deadline) VALUES ('a','Late work','ready',2,date('now','localtime','-1 day')),
@@ -31,10 +31,10 @@ describe('today across apps', () => {
     expect(screen.queryByText('Next week')).toBeNull()
     expect(screen.getAllByText('overdue')).toHaveLength(1)
   })
-  it('offers to connect when LEVI OS is not connected', async () => {
+  it('offers to connect when LEVI Leveling is not connected', async () => {
     const onNavigate = vi.fn()
     render(<TodayPanel db={testDatabase().db} onNavigate={onNavigate}/>)
-    await userEvent.click(await screen.findByRole('button', { name: 'Connect LEVI OS' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect LEVI Leveling' }))
     expect(onNavigate).toHaveBeenCalledWith('Settings')
   })
   it('summarises what is left', () => {

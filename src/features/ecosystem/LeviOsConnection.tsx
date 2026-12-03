@@ -4,7 +4,7 @@ import { Sunrise } from 'lucide-react'
 import { errorMessage } from '../../lib/database'
 import { getLeviOsToday, LEVI_OS_CHANGED, todaySummary, type LeviOsToday } from './today'
 
-/** Settings card: paste the connect code from LEVI OS, or disconnect. */
+/** Settings card: paste the connect code from LEVI Leveling, or disconnect. */
 export function LeviOsConnection() {
   const [today, setToday] = useState<LeviOsToday | null>(null)
   const [connected, setConnected] = useState(false)
@@ -31,7 +31,7 @@ export function LeviOsConnection() {
   }
 
   return <section className="panel settings-card">
-    <div className="settings-card-title"><span className="settings-icon"><Sunrise size={17}/></span><div><h2>LEVI OS today</h2><p>Missions, habits and side quests on Overview. Read-only.</p></div></div>
+    <div className="settings-card-title"><span className="settings-icon"><Sunrise size={17}/></span><div><h2>LEVI Leveling today</h2><p>Missions, habits and side quests on Overview. Read-only.</p></div></div>
     {connected
       ? <><p>{today ? `Connected. Today: ${todaySummary(today)}.` : 'Connected, but today could not be read.'}</p>
         <button type="button" className="button-secondary settings-action" disabled={busy} onClick={() => void disconnect()}>Disconnect</button></>
@@ -40,7 +40,7 @@ export function LeviOsConnection() {
           <input type="password" autoComplete="off" value={code} onChange={event => setCode(event.target.value)} placeholder="levi1.…" disabled={busy}/>
         </label>
         <button type="submit" className="button-secondary settings-action" disabled={busy || !code.trim()}>{busy ? 'Checking…' : 'Connect'}</button>
-        <small>Create it in LEVI OS: Settings, Connected apps. It is kept in Windows Credential Manager.</small>
+        <small>Create it in LEVI Leveling: Settings, Connected apps. It is kept in Windows Credential Manager.</small>
       </form>}
     {error && <div className="inline-error" role="alert">{error}</div>}
   </section>

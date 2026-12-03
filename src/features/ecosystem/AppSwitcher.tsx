@@ -37,9 +37,9 @@ export function AppSwitcher() {
       <div className="app-tile current"><span className="app-tile-mark cc" aria-hidden="true">C</span><div><strong>Command Center</strong><small>This app</small></div><span className="app-tile-here">Here</span></div>
       <div className="app-tile"><span className="app-tile-mark browser" aria-hidden="true">B</span><div><strong>LEVI Browser</strong><small>{browserLine}</small></div>
         <button type="button" className="button-secondary" disabled={!browser?.launchable} onClick={() => void run(openLeviBrowser, 'LEVI Browser was asked to come forward.')}>Open</button></div>
-      <div className="app-tile"><span className="app-tile-mark os" aria-hidden="true">O</span><div><strong>LEVI OS</strong><small>{osLine}</small></div>
+      <div className="app-tile"><span className="app-tile-mark os" aria-hidden="true">L</span><div><strong>LEVI Leveling</strong><small>{osLine}</small></div>
         {osReady && status
-          ? <button type="button" className="button-secondary" disabled={!browser?.launchable} onClick={() => void run(() => openLeviOs(status), 'LEVI OS is opening in LEVI Browser.')}>Open</button>
+          ? <button type="button" className="button-secondary" disabled={!browser?.launchable} onClick={() => void run(() => openLeviOs(status), 'LEVI Leveling is opening in LEVI Browser.')}>Open</button>
           : <button type="button" className="button-secondary" onClick={() => { setOpen(false); goToSettings() }}>Set up</button>}
       </div>
       {message && <p className="app-switcher-message" role="status">{message}</p>}

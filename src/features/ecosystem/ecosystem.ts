@@ -25,10 +25,10 @@ export const openInSpace = (spaceId: string, url: string, accountId?: string) =>
 
 export const openLeviBrowser = () => invoke<number>('open_levi_browser')
 
-/** Opens LEVI OS in the Space chosen in Settings. */
+/** Opens LEVI Leveling in the Space chosen in Settings. */
 export function openLeviOs(status: EcosystemStatus) {
-  if (!status.leviOsUrl) return Promise.reject(new Error('Add your LEVI OS address in Settings › LEVI ecosystem first.'))
-  if (!status.leviOsSpace) return Promise.reject(new Error('Choose the LEVI Browser Space that opens LEVI OS in Settings first.'))
+  if (!status.leviOsUrl) return Promise.reject(new Error('Add your LEVI Leveling address in Settings › LEVI ecosystem first.'))
+  if (!status.leviOsSpace) return Promise.reject(new Error('Choose the LEVI Browser Space that opens LEVI Leveling in Settings first.'))
   return openInSpace(status.leviOsSpace, status.leviOsUrl)
 }
 

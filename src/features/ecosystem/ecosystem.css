@@ -1,5 +1,5 @@
 /* LEVI ecosystem controls: app switcher, Settings card, "Open in Space" menu.
-   Ecosystem accents: Command Center lime, LEVI Browser sky, LEVI OS violet. */
+   Ecosystem accents: Command Center lime, LEVI Browser sky, LEVI Leveling violet. */
 :root {
   --levi-app-command-center: var(--levi-lime);
   --levi-app-browser: #7DD3FC;
