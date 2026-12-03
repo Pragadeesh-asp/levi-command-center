@@ -1,0 +1,13 @@
+.today-panel { margin-bottom: 16px; padding: 16px 18px; border: 1px solid var(--levi-border-subtle); border-radius: 10px; background: var(--levi-surface-1); }
+.today-panel header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.today-panel h2 { margin: 0; font-size: 16px; }
+.today-panel header span, .today-panel p { margin: 0; color: var(--levi-text-muted); font-size: 12.5px; }
+.today-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; }
+.today-columns h3 { margin: 0 0 6px; color: var(--levi-text-secondary); font-size: 12px; font-weight: 600; }
+.today-columns ul { margin: 0; padding: 0; list-style: none; }
+.today-columns li, .today-columns li button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 0; color: var(--levi-text-primary); font-size: 13px; text-align: left; }
+.today-columns li button { width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.today-columns li button:hover { color: var(--levi-crimson); }
+.today-columns svg { flex: none; color: var(--levi-crimson); }
+.today-columns em { margin-left: auto; padding-left: 8px; color: var(--levi-text-muted); font-size: 11.5px; font-style: normal; white-space: nowrap; }
+.today-columns .is-done { color: var(--levi-text-muted); text-decoration: line-through; }

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+const reduced = () => document.documentElement.dataset.reduceMotion === 'on' || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 
 /**
  * Runs a navigation inside a view transition, so the old screen cross-fades into the new

@@ -1,11 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use tauri_plugin_sql::{Migration, MigrationKind};
+mod backup;
 mod browser;
 mod db;
 mod ecosystem;
 mod handoffs;
 mod intelligence;
+mod levi_os;
 mod reminders;
 mod workforce;
 
@@ -110,6 +112,19 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            levi_os::connect_levi_os,
+            levi_os::disconnect_levi_os,
+            levi_os::levi_os_today,
+            levi_os::usage_limit_signals,
+            backup::export_database,
+            backup::inspect_backup,
+            backup::stage_database_restore,
+            backup::cancel_database_restore,
+            backup::database_restore_pending,
+            backup::backups_folder,
+            backup::restart_app,
+            backup::get_launch_at_login,
+            backup::set_launch_at_login,
             browser::detect_browsers,
             browser::validate_browser_path,
             browser::discover_profiles,

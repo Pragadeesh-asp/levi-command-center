@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import type { UsageSignal } from '../ecosystem/today'
 import { invoke } from '@tauri-apps/api/core'
 import type Database from '@tauri-apps/plugin-sql'
 import { Activity, ArrowUpRight, Bell, CircleAlert, FolderKanban, ListTodo, UserRound, UsersRound } from 'lucide-react'
@@ -103,6 +104,14 @@ export function WorkforceCenter({ db }: { db: Database }) {
     return () => window.removeEventListener('levi:queue-assignment', onAssignment)
   }, [reload])
 
+  const [signals, setSignals] = useState<UsageSignal[]>([])
+  useEffect(() => {
+    const check = () => void invoke<UsageSignal[]>('usage_limit_signals').then(setSignals).catch(() => undefined)
+    check()
+    const timer = window.setInterval(check, 30000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   async function submitUsageLimit(event: FormEvent) {
     event.preventDefault()
     if (!limitTarget) return
@@ -152,7 +161,7 @@ export function WorkforceCenter({ db }: { db: Database }) {
         {workers.length ? <div className="worker-table">{workers.map(worker => { const state = workerState(worker); return <article className="worker-row" key={worker.id}>
           <div className="worker-avatar"><UserRound size={16}/></div><div className="worker-identity"><strong>{worker.name}</strong><span>{worker.browser_name} · {worker.profile_name}</span></div>
           <span className={`worker-state ${state.tone}`}>{state.label}</span><div className="worker-task"><strong>{worker.task_title ?? 'No assigned active task'}</strong><span>{[worker.project_name, worker.task_status?.replaceAll('_', ' ')].filter(Boolean).join(' · ') || `${worker.browser_status} browser · ${worker.profile_status} profile`}</span>{worker.limit_message && <small className="worker-limit-detail" title={worker.limit_message}>{worker.reset_status === 'confirmed' ? `Reset reported ${worker.reset_at}` : 'Reset time unknown'} · ${worker.limit_message}</small>}</div>
-          <button className="usage-limit-button" onClick={() => { setLimitTarget(worker); setLimitForm(emptyLimit); setLimitError('') }}>Mark usage limited</button>
+          <button className="usage-limit-button" onClick={() => { setLimitTarget(worker); setLimitForm({ ...emptyLimit, exact_message: signals.length === 1 ? signals[0].message : '' }); setLimitError('') }}>Mark usage limited</button>
           {worker.limit_message && state.label === 'Waiting' && <button className="resume-worker-button" onClick={() => { setResumeTarget(worker); setResetVerified(false); setResumeAuthorized(false); setResumeError('') }}>Resume same account</button>}
         </article> })}</div> : <div className="command-empty">No registered accounts are available to display.</div>}
         <div className="command-footnote">“Working” reflects the account’s explicitly saved status and an in-progress task. Browser launch alone is not treated as work activity.</div>
@@ -164,7 +173,8 @@ export function WorkforceCenter({ db }: { db: Database }) {
         <section className="panel command-side-panel"><div className="panel-heading"><div><h2>Operational history</h2><p>Latest saved activity events</p></div><Activity size={15}/></div>{events.length ? <div className="command-list">{events.map(item => <div className="command-list-row" key={item.id}><strong>{item.description}</strong><span>{item.activity_type.replaceAll('_', ' ')} · {item.occurred_at}</span></div>)}</div> : <div className="command-empty compact">No activity has been recorded yet.</div>}</section>
       </div>
     </div>
-    <div className="command-disclosure">Task assignment is transactional and does not mean work has started. Dependencies and project-scoped file claims are enforced by Rust. Claude usage-limit detection remains manual; automatic browser-page monitoring is not implemented.</div>
+    {signals.map(signal => <div key={signal.spaceId} className="inline-notice usage-signal" role="status"><span><strong>Claude shows a usage limit in {signal.spaceName}:</strong> “{signal.message}” Use <em>Mark usage limited</em> on the account signed in there if it is right.</span></div>)}
+    <div className="command-disclosure">Task assignment is transactional and does not mean work has started. Dependencies and project-scoped file claims are enforced by Rust. When LEVI Browser sees a usage-limit notice on claude.ai it appears below and in the bell; you decide whether to record it.</div>
     {limitTarget && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !savingLimit) setLimitTarget(null) }}><form className="form-modal workforce-modal" onSubmit={submitUsageLimit}>
       <div className="modal-heading"><div><span className="eyebrow">MANUAL REPORT</span><h2>Mark usage limited</h2><p className="subtitle">{limitTarget.name}{limitTarget.task_title ? ` · ${limitTarget.task_title}` : ''}</p></div><button type="button" className="icon-button" disabled={savingLimit} onClick={() => setLimitTarget(null)} aria-label="Close">×</button></div>
       <div className="modal-fields"><label className="wide-field">Exact usage-limit message<textarea required maxLength={4000} rows={3} value={limitForm.exact_message} onChange={e => setLimitForm({ ...limitForm, exact_message: e.target.value })} placeholder="Enter the message displayed by Claude; it will be stored as provided."/></label><label>Reset time <small>Leave blank if not shown.</small><input type="datetime-local" value={limitForm.reset_at} onChange={e => setLimitForm({ ...limitForm, reset_at: e.target.value })}/></label><label className="wide-field">Checkpoint summary<textarea rows={2} value={limitForm.checkpoint_summary} onChange={e => setLimitForm({ ...limitForm, checkpoint_summary: e.target.value })} placeholder="Completed work to preserve"/></label><label className="wide-field">Remaining work<textarea rows={2} value={limitForm.remaining_work} onChange={e => setLimitForm({ ...limitForm, remaining_work: e.target.value })} placeholder="What still needs to be done"/></label><label className="wide-field">Files changed<input value={limitForm.files_changed} onChange={e => setLimitForm({ ...limitForm, files_changed: e.target.value })} placeholder="Optional file paths"/></label><label className="wide-field">Next action<input value={limitForm.next_action} onChange={e => setLimitForm({ ...limitForm, next_action: e.target.value })} placeholder="Optional continuation step"/></label></div>

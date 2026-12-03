@@ -57,7 +57,7 @@ pub(crate) async fn database(app: &AppHandle) -> Result<SqlitePool, String> {
         .cloned()
 }
 
-fn connect_options(path: &Path) -> SqliteConnectOptions {
+pub(crate) fn connect_options(path: &Path) -> SqliteConnectOptions {
     SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(false)
@@ -109,6 +109,16 @@ pub fn guard_plugin<R: Runtime>(latest_migration: i64) -> TauriPlugin<R> {
     PluginBuilder::new("levi-db-guard")
         .setup(move |app, _api| {
             let dir = database_dir(app)?;
+            // A restore staged in Settings is swapped in here, before anything opens
+            // the database. On failure the current database is left untouched.
+            match crate::backup::apply_pending_restore(&dir, SystemTime::now()) {
+                Ok(Some(kept)) => log::info!(
+                    "Restored the staged backup; the previous database is kept at {}",
+                    kept.display()
+                ),
+                Ok(None) => {}
+                Err(error) => log::error!("The staged restore was not applied: {error}"),
+            }
             let outcome = tauri::async_runtime::block_on(prepare_database(
                 &dir.join(DATABASE_FILE),
                 &dir.join(BACKUP_DIR),
@@ -208,7 +218,7 @@ pub async fn prepare_database(
     Ok(report)
 }
 
-async fn applied_migration_version(
+pub(crate) async fn applied_migration_version(
     connection: &mut SqliteConnection,
 ) -> Result<Option<i64>, String> {
     let ledger: Option<String> = sqlx::query_scalar(
@@ -255,7 +265,7 @@ async fn snapshot(
     Ok(target)
 }
 
-async fn verify_backup(path: &Path) -> Result<(), String> {
+pub(crate) async fn verify_backup(path: &Path) -> Result<(), String> {
     let mut backup = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(false)
@@ -333,7 +343,7 @@ fn prune_daily_backups(dir: &Path, keep: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn db_error(error: impl std::fmt::Display) -> String {
+pub(crate) fn db_error(error: impl std::fmt::Display) -> String {
     format!("Local database error: {error}")
 }
 
