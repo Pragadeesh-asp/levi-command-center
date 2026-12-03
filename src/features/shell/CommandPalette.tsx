@@ -45,7 +45,7 @@ export function CommandPalette({ onClose, db, sections, onNavigate, onOpenJarvis
     const actions: Result[] = [
       { id: 'a-jarvis', group: 'Actions', title: 'Ask JARVIS', detail: 'Alt+Shift+L', icon: Bot, run: () => { onClose(); onOpenJarvis() } },
       { id: 'a-new-task', group: 'Actions', title: 'Add a task', detail: 'Opens Tasks', icon: ListTodo, run: go('Tasks') },
-      { id: 'a-levi-os', group: 'Actions', title: 'Open LEVI OS', detail: 'Missions and habits', icon: Globe2, run: async () => { onClose(); try { await openLeviOs(await getEcosystem()) } catch (e) { onToast(errorMessage(e)) } } },
+      { id: 'a-levi-os', group: 'Actions', title: 'Open LEVI Leveling', detail: 'Missions and habits', icon: Globe2, run: async () => { onClose(); try { await openLeviOs(await getEcosystem()) } catch (e) { onToast(errorMessage(e)) } } },
       { id: 'a-browser', group: 'Actions', title: 'Open LEVI Browser', icon: Globe2, run: async () => { onClose(); try { await openLeviBrowser() } catch (e) { onToast(errorMessage(e)) } } },
     ].filter(item => matches(item.title))
     const sectionResults: Result[] = sections.filter(item => matches(`${item.label} ${item.group}`)).map(item => ({ id: `s-${item.label}`, group: 'Go to', title: item.label, detail: item.group, icon: ArrowRight, run: go(item.label) }))

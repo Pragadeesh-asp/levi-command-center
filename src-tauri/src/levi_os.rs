@@ -1,9 +1,9 @@
-//! LEVI OS "today", read-only, and the Browser's usage-limit signals.
+//! LEVI Leveling "today", read-only, and the Browser's usage-limit signals.
 //!
-//! The player creates a connect code in LEVI OS Settings. It holds the project's public
+//! The player creates a connect code in LEVI Leveling Settings. It holds the project's public
 //! address, its publishable key and one secret token, and is kept in Windows Credential
 //! Manager. The token opens a single read-only function (`today_snapshot`) and can be
-//! revoked in LEVI OS. Command Center never sees a LEVI OS sign-in.
+//! revoked in LEVI Leveling. Command Center never sees a LEVI Leveling sign-in.
 
 use crate::ecosystem;
 use keyring::Entry;
@@ -31,7 +31,7 @@ struct Connection {
 /// doctored code cannot send the token elsewhere (plain http is allowed for localhost only).
 fn parse_code(code: &str) -> Result<Connection, String> {
     let invalid = || {
-        "That is not a LEVI OS connect code. Create one in LEVI OS, Settings, Connected apps."
+        "That is not a LEVI Leveling connect code. Create one in LEVI Leveling, Settings, Connected apps."
             .to_owned()
     };
     let body = code.trim().strip_prefix(PREFIX).ok_or_else(invalid)?;
@@ -96,21 +96,26 @@ async fn fetch(connection: &Connection) -> Result<serde_json::Value, String> {
         .json(&serde_json::json!({ "p_token": connection.t }))
         .send()
         .await
-        .map_err(|_| "LEVI OS could not be reached. Check your internet connection.".to_owned())?;
+        .map_err(|_| {
+            "LEVI Leveling could not be reached. Check your internet connection.".to_owned()
+        })?;
     let status = response.status();
     let body: serde_json::Value = response.json().await.unwrap_or_default();
     if status.is_success() && body.is_object() {
         return Ok(body);
     }
     Err(if body["code"] == "28000" {
-        "LEVI OS no longer accepts this connection. Create a new connect code in its Settings."
+        "LEVI Leveling no longer accepts this connection. Create a new connect code in its Settings."
             .into()
     } else {
-        format!("LEVI OS answered with an error ({}).", status.as_u16())
+        format!(
+            "LEVI Leveling answered with an error ({}).",
+            status.as_u16()
+        )
     })
 }
 
-/// Checks the code against LEVI OS first, then stores it.
+/// Checks the code against LEVI Leveling first, then stores it.
 #[tauri::command]
 pub async fn connect_levi_os(code: String) -> Result<serde_json::Value, String> {
     let today = fetch(&parse_code(&code)?).await?;
@@ -217,7 +222,7 @@ mod tests {
 
     #[test]
     fn reads_a_code_from_levi_os() {
-        // Made with LEVI OS's connectCode("https://x.supabase.co", "k", "0123456789abcdef" x 4).
+        // Made with LEVI Leveling's connectCode("https://x.supabase.co", "k", "0123456789abcdef" x 4).
         let made = "levi1.eyJ1IjoiaHR0cHM6Ly94LnN1cGFiYXNlLmNvIiwiayI6ImsiLCJ0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiJ9";
         let parsed = parse_code(&format!("  {made}\n")).unwrap();
         assert_eq!(

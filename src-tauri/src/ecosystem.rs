@@ -7,7 +7,7 @@
 //!   A running Browser receives the request through its single-instance plugin.
 //!   Only Spaces listed in that manifest are accepted, and the executable must be
 //!   an existing `levi…browser….exe`.
-//! - Stores where LEVI OS lives (`levi_os_url`) and which Space opens it
+//! - Stores where LEVI Leveling lives (`levi_os_url`) and which Space opens it
 //!   (`levi_os_space`) in the settings table.
 
 use crate::db::database;
@@ -131,7 +131,7 @@ pub fn validate_page_url(raw: &str) -> Result<Url, String> {
     Ok(url)
 }
 
-/// Where LEVI OS runs: HTTPS, or plain HTTP only on this PC for local development.
+/// Where LEVI Leveling runs: HTTPS, or plain HTTP only on this PC for local development.
 pub fn validate_levi_os_url(raw: &str) -> Result<Url, String> {
     let url = validate_page_url(raw)?;
     let loopback = match url.host() {
@@ -142,7 +142,8 @@ pub fn validate_levi_os_url(raw: &str) -> Result<Url, String> {
     };
     if url.scheme() == "http" && !loopback {
         return Err(
-            "Use an https:// address for LEVI OS. Plain http is allowed only for localhost.".into(),
+            "Use an https:// address for LEVI Leveling. Plain http is allowed only for localhost."
+                .into(),
         );
     }
     Ok(url)
@@ -298,7 +299,7 @@ pub async fn get_ecosystem(app: AppHandle) -> Result<EcosystemStatus, String> {
     })
 }
 
-/// Saves (or clears, when empty) the LEVI OS address and the Space that opens it.
+/// Saves (or clears, when empty) the LEVI Leveling address and the Space that opens it.
 #[tauri::command]
 pub async fn save_levi_os(
     app: AppHandle,
