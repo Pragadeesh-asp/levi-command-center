@@ -1,29 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type Database from '@tauri-apps/plugin-sql'
+import { invoke } from '@tauri-apps/api/core'
 import { Bell } from 'lucide-react'
+import type { UsageSignal } from '../ecosystem/today'
+import { loadPreferences, PREFERENCES_EVENT } from '../settings/preferences'
 
-interface Item { key: string; kind: 'reminder' | 'overdue' | 'handoff' | 'limit'; title: string; detail: string; section: string }
+interface Item { key: string; kind: 'reminder' | 'overdue' | 'handoff' | 'limit' | 'signal'; title: string; detail: string; section: string }
 
-const KIND_LABEL: Record<Item['kind'], string> = { reminder: 'Reminder due', overdue: 'Overdue task', handoff: 'Handoff waiting', limit: 'Limit reset passed' }
+const KIND_LABEL: Record<Item['kind'], string> = { reminder: 'Reminder due', overdue: 'Overdue task', handoff: 'Handoff waiting', limit: 'Limit reset passed', signal: 'Claude shows a limit' }
 
 /**
  * The bell: what needs you right now, from saved records. Checked every minute.
  * Opening an item goes to the section where it can be dealt with.
  */
 export function NotificationBell({ db, onNavigate }: { db: Database | null; onNavigate: (section: string) => void }) {
-  const [items, setItems] = useState<Item[]>([])
+  const [allItems, setItems] = useState<Item[]>([])
+  const [shown, setShown] = useState(() => loadPreferences().bell)
+  const items = allItems.filter(item => shown[item.kind])
+  useEffect(() => {
+    const onChange = () => setShown(loadPreferences().bell)
+    window.addEventListener(PREFERENCES_EVENT, onChange)
+    return () => window.removeEventListener(PREFERENCES_EVENT, onChange)
+  }, [])
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     if (!db) return
-    const [reminders, overdue, handoffs, limits] = await Promise.all([
+    const [signals, reminders, overdue, handoffs, limits] = await Promise.all([
+      invoke<UsageSignal[]>('usage_limit_signals').catch(() => [] as UsageSignal[]),
       db.select<{ id: string; title: string; due_at: string }[]>("SELECT id, title, due_at FROM reminders WHERE status IN ('pending','snoozed') AND ((status='pending' AND due_at <= datetime('now')) OR (status='snoozed' AND snoozed_until <= datetime('now'))) ORDER BY due_at DESC LIMIT 20"),
-      db.select<{ id: string; title: string; deadline: string }[]>("SELECT id, title, deadline FROM tasks WHERE archived_at IS NULL AND status != 'completed' AND deadline IS NOT NULL AND deadline < datetime('now') ORDER BY deadline LIMIT 20"),
+      db.select<{ id: string; title: string; deadline: string }[]>("SELECT id, title, deadline FROM tasks WHERE archived_at IS NULL AND status != 'completed' AND deadline IS NOT NULL AND date(deadline) < date('now','localtime') ORDER BY deadline LIMIT 20"),
       db.select<{ id: string; title: string; status: string }[]>("SELECT h.id, t.title, h.status FROM task_handoffs h JOIN tasks t ON t.id = h.task_id WHERE h.status IN ('prepared','revision_required','submitted') ORDER BY h.created_at DESC LIMIT 20"),
-      db.select<{ id: string; name: string }[]>("SELECT e.id, a.name FROM usage_limit_events e JOIN accounts a ON a.id = e.account_id WHERE e.status = 'waiting' AND e.reset_at IS NOT NULL AND datetime(e.reset_at) <= datetime('now', 'localtime')"),
+      db.select<{ id: string; name: string }[]>("SELECT e.id, a.name FROM usage_limit_events e JOIN accounts a ON a.id = e.account_id WHERE e.status = 'waiting' AND e.reset_at IS NOT NULL AND datetime(e.reset_at) <= datetime('now')"),
     ])
     setItems([
+      ...signals.map(s => ({ key: `s${s.spaceId}`, kind: 'signal' as const, title: s.spaceName, detail: `“${s.message}” · mark the account limited if it is true`, section: 'AI Workforce' })),
       ...reminders.map(r => ({ key: `r${r.id}`, kind: 'reminder' as const, title: r.title, detail: `Due ${r.due_at}`, section: 'Reminders' })),
       ...overdue.map(t => ({ key: `t${t.id}`, kind: 'overdue' as const, title: t.title, detail: `Deadline ${t.deadline}`, section: 'Tasks' })),
       ...handoffs.map(h => ({ key: `h${h.id}`, kind: 'handoff' as const, title: h.title, detail: h.status.replaceAll('_', ' '), section: 'Handoff Center' })),

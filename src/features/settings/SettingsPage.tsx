@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Check, MicOff, Settings2, ShieldCheck, Volume2 } from 'lucide-react'
+import { ArrowUpRight, MicOff, Settings2, ShieldCheck, Volume2 } from 'lucide-react'
 import { EcosystemSettings } from '../ecosystem/EcosystemSettings'
+import { PreferencesSections } from './PreferencesSections'
 
 interface SettingsPageProps {
   voiceName: string
@@ -8,9 +9,10 @@ interface SettingsPageProps {
   onVoiceChange: (value: string) => void
   onSpeechRateChange: (value: number) => void
   onOpenAiSettings: () => void
+  sections: string[]
 }
 
-export function SettingsPage({ voiceName, speechRate, onVoiceChange, onSpeechRateChange, onOpenAiSettings }: SettingsPageProps) {
+export function SettingsPage({ voiceName, speechRate, onVoiceChange, onSpeechRateChange, onOpenAiSettings, sections }: SettingsPageProps) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const supported = 'speechSynthesis' in window
 
@@ -28,11 +30,6 @@ export function SettingsPage({ voiceName, speechRate, onVoiceChange, onSpeechRat
       <Settings2 size={24} aria-hidden="true" />
     </header>
     <div className="settings-grid">
-      <section className="panel settings-card">
-        <div className="settings-card-title"><span className="settings-icon"><Check size={17}/></span><div><h2>Appearance</h2><p>Current LEVI desktop palette</p></div></div>
-        <div className="settings-palette"><span><i className="swatch-gunmetal"/>Carbon</span><span><i className="swatch-red"/>Graphite</span><span><i className="swatch-blue"/>Ice Blue</span></div>
-        <small>Theme switching is not currently available.</small>
-      </section>
 
       <section className="panel settings-card">
         <div className="settings-card-title"><span className="settings-icon"><ShieldCheck size={17}/></span><div><h2>AI providers and models</h2><p>Provider credentials remain in the Rust-managed secure store.</p></div></div>
@@ -61,10 +58,7 @@ export function SettingsPage({ voiceName, speechRate, onVoiceChange, onSpeechRat
         <ul><li>Microphone input is not enabled.</li><li>AI requests are sent only after you submit them.</li><li>Consequential AI actions require review in AI Command.</li></ul>
       </section>
 
-      <section className="panel settings-card settings-planned">
-        <div className="settings-card-title"><span className="settings-icon"><Settings2 size={17}/></span><div><h2>Planned settings</h2><p>These controls are not implemented yet.</p></div></div>
-        <p>Theme switching, application startup behavior, data export and restore, and notification preferences.</p>
-      </section>
+      <PreferencesSections sections={sections}/>
     </div>
   </div>
 }

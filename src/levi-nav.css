@@ -269,3 +269,19 @@ button.metric-card.levi-spoke .metric-trend { display: inline-flex; align-items:
 ::view-transition-group(levi-hero) { animation-duration: .24s; animation-timing-function: cubic-bezier(.2, .75, .25, 1); }
 .metric-skeleton { display: inline-block; width: 64px; height: 30px; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { .tab-indicator { transition: none; } }
+
+/* ---------- Settings: preferences ---------- */
+.settings-accent-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.settings-accent { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--levi-border-subtle); border-radius: 8px; background: var(--levi-surface-2); color: var(--levi-text-secondary); cursor: pointer; }
+.settings-accent i { width: 12px; height: 12px; border-radius: 50%; }
+.settings-accent.is-selected { border-color: var(--levi-crimson); color: var(--levi-text-primary); box-shadow: var(--levi-focus-ring); }
+.settings-toggle { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: var(--levi-text-secondary); cursor: pointer; }
+.settings-toggle input { accent-color: var(--levi-crimson); width: 16px; height: 16px; }
+.settings-button-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.settings-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--levi-crimson); border-radius: 8px; background: var(--levi-crimson-wash); }
+.settings-message { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--levi-surface-2); }
+.settings-message.error { color: var(--levi-danger); }
+
+/* Reduce motion (Settings → Appearance) */
+:root[data-reduce-motion="on"] *, :root[data-reduce-motion="on"] *::before, :root[data-reduce-motion="on"] *::after { animation: none !important; transition: none !important; }
+:root[data-reduce-motion="on"]::view-transition-group(*), :root[data-reduce-motion="on"]::view-transition-old(*), :root[data-reduce-motion="on"]::view-transition-new(*) { animation: none !important; }
