@@ -41,3 +41,6 @@ h1, h2 { text-transform: uppercase; letter-spacing: .03em; font-weight: 600; }
 .swatch-gunmetal { background: var(--levi-gunmetal); box-shadow: inset 0 0 0 1px var(--levi-border-subtle); }
 .swatch-red { background: var(--levi-surface-2); }
 .swatch-blue { background: var(--levi-crimson); }
+
+/* Every word is at least 7:1 on its surface (disabled and placeholder text 4.5:1) and 13px or larger. */
+small { font-size: 13px; }

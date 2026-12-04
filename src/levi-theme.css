@@ -65,36 +65,36 @@ input:focus, select:focus, textarea:focus { border-color: var(--levi-blue-soft);
 .sidebar { width: 256px; padding-inline: 16px; }
 .brand { gap: 12px; }
 .brand-mark { width: 38px; height: 38px; }
-.brand strong { font-size: 11px; letter-spacing: .7px; }
-.brand span { font-size: 9px; letter-spacing: 1px; }
+.brand strong { font-size: 13px; letter-spacing: .7px; }
+.brand span { font-size: 13px; letter-spacing: 1px; }
 .workspace { min-height: 52px; }
-.workspace strong { font-size: 12px; }
-.workspace small { font-size: 11px; }
-.workspace-label, .nav-caption { font-size: 10px; }
-.nav-item { min-height: 40px; height: auto; font-size: 13px; }
-.help-card strong { font-size: 12px; }
-.help-card p { font-size: 11px; }
-.help-card button { font-size: 11px; }
-.build-label { font-size: 9px; }
-.breadcrumb { font-size: 12px; }
-.searchbox input { font-size: 12px; }
-.searchbox kbd { font-size: 10px; }
+.workspace strong { font-size: 13.5px; }
+.workspace small { font-size: 13px; }
+.workspace-label, .nav-caption { font-size: 13px; }
+.nav-item { min-height: 40px; height: auto; font-size: 14px; }
+.help-card strong { font-size: 13.5px; }
+.help-card p { font-size: 13px; }
+.help-card button { font-size: 13px; }
+.build-label { font-size: 13px; }
+.breadcrumb { font-size: 13.5px; }
+.searchbox input { font-size: 13.5px; }
+.searchbox kbd { font-size: 13px; }
 .content { padding: 38px clamp(24px, 3vw, 48px) 24px; }
 .page-heading h1 { font-size: var(--levi-font-size-heading); }
-.subtitle { font-size: 14px; }
-.eyebrow { font-size: 10px; letter-spacing: .8px; }
-.button-secondary, .button-primary { min-height: 38px; height: auto; font-size: 12px; }
+.subtitle { font-size: 15px; }
+.eyebrow { font-size: 13px; letter-spacing: .8px; }
+.button-secondary, .button-primary { min-height: 38px; height: auto; font-size: 13.5px; }
 .metric-card { min-height: 145px; height: auto; }
-.metric-top { font-size: 12px; }
+.metric-top { font-size: 13.5px; }
 .metric-icon { width: 30px; height: 30px; }
 .metric-value { font-size: 28px; }
-.metric-detail { font-size: 11px; }
-.metric-trend { font-size: 10px; }
-.panel-heading h2 { font-size: 14px; }
-.panel-heading p { font-size: 11px; }
-.text-button { font-size: 11px; }
-.quick-empty strong, .chart-empty strong { font-size: 12px; }
-.chart-empty>span, .quick-empty>span { font-size: 11px; }
+.metric-detail { font-size: 13px; }
+.metric-trend { font-size: 13px; }
+.panel-heading h2 { font-size: 15px; }
+.panel-heading p { font-size: 13px; }
+.text-button { font-size: 13px; }
+.quick-empty strong, .chart-empty strong { font-size: 13.5px; }
+.chart-empty>span, .quick-empty>span { font-size: 13px; }
 .overview-task-row { min-height: 36px; }
 .sidebar { background: var(--levi-surface-1); box-shadow: 8px 0 26px #00000035; }
 .nav-item.selected { color: var(--levi-text-primary); background: var(--levi-navy); }
