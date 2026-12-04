@@ -21,7 +21,7 @@ body { position: fixed; inset: 0; }
 .global-assistant-panel { position: fixed; z-index: 95; inset: 72px 16px 16px auto; display: flex; flex-direction: column; width: min(460px, calc(100vw - 32px)); height: auto; max-height: none; min-height: 0; overflow: hidden; border: 1px solid var(--levi-border-strong); border-radius: 16px; background: var(--levi-surface-1); box-shadow: var(--levi-elevation-4); }
 .global-assistant-header { flex: 0 0 auto; min-width: 0; }
 .global-assistant-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #69716c transparent; }
-.global-assistant-privacy { flex: 0 0 auto; padding: 8px 14px; color: var(--levi-text-muted); font-size: 11px; }
+.global-assistant-privacy { flex: 0 0 auto; padding: 8px 14px; color: var(--levi-text-muted); font-size: 13px; }
 .global-assistant-privacy summary { cursor: pointer; }
 .global-assistant-privacy span { display: block; padding-top: 6px; line-height: 1.45; }
 .global-assistant-composer { flex: 0 0 auto; min-width: 0; }
@@ -38,18 +38,18 @@ body { position: fixed; inset: 0; }
 .settings-card { min-width: 0; padding: 22px; }
 .settings-card-title { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
 .settings-card-title h2 { margin: 0 0 4px; color: var(--levi-text-primary); font-size: 17px; line-height: 1.25; }
-.settings-card-title p, .settings-card > p { margin: 0; color: var(--levi-text-secondary); font-size: 13px; line-height: 1.55; }
+.settings-card-title p, .settings-card > p { margin: 0; color: var(--levi-text-secondary); font-size: 14px; line-height: 1.55; }
 .settings-icon { flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--levi-border-subtle); border-radius: 10px; color: var(--levi-navy); background: var(--levi-surface-2); }
 .settings-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.settings-palette span { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--levi-text-secondary); font-size: 12px; }
+.settings-palette span { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--levi-text-secondary); font-size: 13.5px; }
 .settings-palette i { flex: 0 0 18px; width: 18px; height: 18px; border: 1px solid #FFFFFF3A; border-radius: 5px; }
 .swatch-gunmetal { background: #202122; }.swatch-lunar { background: #F4F4F0; }.swatch-lime { background: #C7F000; }
 .settings-card small { display: block; margin-top: 12px; color: var(--levi-text-muted); line-height: 1.5; }
 .settings-action { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 9px 12px; }
-.settings-control { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; color: var(--levi-text-secondary); font-size: 13px; }
+.settings-control { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; color: var(--levi-text-secondary); font-size: 14px; }
 .settings-control select, .settings-control input { grid-column: 1 / -1; width: 100%; min-width: 0; }
 .settings-control input[type=range] { accent-color: var(--levi-navy); }
-.settings-card ul { margin: 0; padding-left: 18px; color: var(--levi-text-secondary); font-size: 13px; line-height: 1.8; }
+.settings-card ul { margin: 0; padding-left: 18px; color: var(--levi-text-secondary); font-size: 14px; line-height: 1.8; }
 .settings-planned { border-style: dashed; }
 
 @media (max-width: 760px) {

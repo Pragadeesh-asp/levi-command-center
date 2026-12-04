@@ -4,7 +4,7 @@
   --levi-lunar: #E8E6E1;
   /* Kept for existing references: the single accent is now ice blue. */
   --levi-lime: #8CC4FF;
-  --levi-danger: #F06A6A;
+  --levi-danger: #FFA0A0;
   --levi-black: var(--levi-gunmetal);
   --levi-navy: #8CC4FF;
   --levi-crimson: #8CC4FF;
@@ -19,8 +19,8 @@
   --levi-crimson-soft: #A9D3FF;
   --levi-crimson-wash: #8CC4FF1A;
   --levi-text-primary: var(--levi-lunar);
-  --levi-text-secondary: #B9BBBF;
-  --levi-text-muted: #8A8C90;
+  --levi-text-secondary: #D2D4D8;
+  --levi-text-muted: #BDC0C5;
   --levi-border-subtle: #FFFFFF10;
   --levi-border-strong: #8CC4FF55;
   --levi-carbon: #0A0B0C;
@@ -33,9 +33,9 @@
   --levi-space-4: 16px;
   --levi-space-5: 20px;
   --levi-space-6: 24px;
-  --levi-font-size-caption: 11px;
-  --levi-font-size-small: 12px;
-  --levi-font-size-body: 14px;
+  --levi-font-size-caption: 13px;
+  --levi-font-size-small: 13.5px;
+  --levi-font-size-body: 15px;
   --levi-font-size-body-large: 16px;
   --levi-font-size-heading: 30px;
   --levi-radius-sm: 8px;
@@ -57,7 +57,7 @@
   --levi-surface-raised: var(--levi-surface-2);
   --levi-surface-overlay: var(--levi-surface-3);
   --levi-text-on-accent: #07121F;
-  --levi-text-disabled: #737A78;
+  --levi-text-disabled: #A9AFAD;
   --levi-border-default: var(--levi-border-subtle);
   --levi-border-focus: var(--levi-blue-soft);
   --levi-focus-color: var(--levi-blue-soft);
