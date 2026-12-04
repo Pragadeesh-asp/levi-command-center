@@ -3,7 +3,7 @@
 :root { color: var(--levi-text-primary); background: var(--levi-background-app); --cyan: var(--levi-blue-soft); --panel: var(--levi-surface-1); --line: var(--levi-border-subtle); }
 body { color: var(--levi-text-primary); background: var(--levi-background-app); }
 .app-shell { background: var(--levi-black); }
-.sidebar { background: var(--levi-surface-1); border-color: var(--levi-border-subtle); box-shadow: 8px 0 26px #02071920; }
+.sidebar { background: var(--levi-surface-1); border-color: var(--levi-border-subtle); box-shadow: 8px 0 26px #07080920; }
 .brand-mark { color: var(--levi-black); background: var(--levi-crimson); border: 1px solid var(--levi-crimson); border-radius: var(--levi-radius-sm); box-shadow: var(--levi-elevation-1); }
 .brand-mark span { color: var(--levi-black); }
 .brand strong, .panel-heading h2, .metric-value, .profile-copy h3 { color: var(--levi-text-primary); }
@@ -49,7 +49,7 @@ body { color: var(--levi-text-primary); background: var(--levi-background-app); 
 input, select, textarea { color: var(--levi-text-primary); background-color: var(--levi-surface-0); border-color: #435071; border-radius: var(--levi-radius-sm); }
 input::placeholder, textarea::placeholder { color: var(--levi-text-muted); }
 input:focus, select:focus, textarea:focus { border-color: var(--levi-blue-soft); }
-.modal-backdrop { background: #020719B8; }
+.modal-backdrop { background: #070809B8; }
 .form-modal { background: var(--levi-surface-2); box-shadow: var(--levi-elevation-4); }
 .profile-row, .detected-row, .quick-account-row, .overview-task-row, .reminder-row-actions, .checkpoint-detail, .ai-conversation-row, .ai-message { border-color: var(--levi-border-subtle); }
 .chart-placeholder, .chart-area, .chart-orb, .quick-empty, .list-empty, .empty-feature, .no-profiles, .future-page { background: var(--levi-surface-0); border-color: var(--levi-border-subtle); border-radius: var(--levi-radius-md); }

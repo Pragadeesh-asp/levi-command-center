@@ -43,7 +43,7 @@ body { position: fixed; inset: 0; }
 .settings-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .settings-palette span { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--levi-text-secondary); font-size: 12px; }
 .settings-palette i { flex: 0 0 18px; width: 18px; height: 18px; border: 1px solid #FFFFFF3A; border-radius: 5px; }
-.swatch-gunmetal { background: #1C2126; }.swatch-lunar { background: #F4F4F0; }.swatch-lime { background: #C7F000; }
+.swatch-gunmetal { background: #202122; }.swatch-lunar { background: #F4F4F0; }.swatch-lime { background: #C7F000; }
 .settings-card small { display: block; margin-top: 12px; color: var(--levi-text-muted); line-height: 1.5; }
 .settings-action { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 9px 12px; }
 .settings-control { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; color: var(--levi-text-secondary); font-size: 13px; }
