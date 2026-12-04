@@ -8,7 +8,7 @@
 /* ---------- Top bar ---------- */
 .levi-nav-shell .topbar { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 16px; }
 .levi-nav-shell .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.levi-nav-shell .searchbox { width: clamp(180px, 24vw, 300px); }
+.levi-nav-shell .top-actions .searchbox { width: clamp(180px, 24vw, 300px); }
 .levi-back { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--levi-border-subtle); border-radius: 8px; background: var(--levi-surface-2); color: var(--levi-text-primary); cursor: pointer; }
 .levi-back:hover { border-color: var(--levi-crimson); }
 .levi-crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; font-family: var(--levi-font-display); font-stretch: condensed; letter-spacing: .06em; text-transform: uppercase; }
@@ -145,7 +145,7 @@ button.metric-card.levi-spoke .metric-trend { display: inline-flex; align-items:
 }
 
 @media (max-width: 900px) {
-  .levi-nav-shell .searchbox { display: none; }
+  .levi-nav-shell .top-actions .searchbox { display: none; }
   .levi-jarvis-button span, .levi-jarvis-button kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

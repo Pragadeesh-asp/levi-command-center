@@ -132,7 +132,8 @@ export function IntelligenceCenter({db}:{db:Database}) {
 
   useEffect(()=>{
     const node=messagesEndRef.current
-    if(node)node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'end'})
+    // An empty conversation has nothing to scroll to; scrolling would hide the top of the page.
+    if(node&&messages.length)node.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'end'})
   },[messages,loading])
 
   async function createConversation(){setError('');setNotice('');try{const row=await invoke<Conversation>('create_ai_conversation');await reloadConversations();setConversationId(row.id)}catch(e){setError(errorMessage(e))}}
