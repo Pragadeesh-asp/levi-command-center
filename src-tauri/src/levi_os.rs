@@ -12,13 +12,15 @@ use std::{
     path::Path,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 const SERVICE: &str = "com.local.levi-command-center.levi-os";
 const ACCOUNT: &str = "today";
 const PREFIX: &str = "levi1.";
-/// A signal older than this is not shown: the Browser repeats it while the notice is up.
-const SIGNAL_MAX_AGE: u64 = 10 * 60;
+/// Claude counts in windows of five hours, so a limit that does not say when it ends is
+/// forgotten after that. LEVI Browser uses the same time.
+const LIMIT_AGE: u64 = 5 * 3600;
+const LIMITS_FILE: &str = "usage-limits.json";
 
 #[derive(Debug, Deserialize, PartialEq)]
 struct Connection {
@@ -146,53 +148,111 @@ pub async fn levi_os_today() -> Result<Option<serde_json::Value>, String> {
 
 // ---------------------------------------------------------------- usage-limit signals
 
+/// Kept as they are when Command Center writes the file back, so it can't lose a field a
+/// newer LEVI Browser adds.
+type Extra = serde_json::Map<String, serde_json::Value>;
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageSignal {
-    space_id: String,
-    space_name: String,
+    pub space_id: String,
+    pub space_name: String,
     message: String,
     seen_at_unix: u64,
+    /// When the notice said the limit ends, if it did.
+    #[serde(default)]
+    reset_at_unix: Option<u64>,
+    #[serde(flatten)]
+    extra: Extra,
 }
 
-#[derive(Deserialize)]
-struct SignalFile {
+impl UsageSignal {
+    fn ends_at(&self) -> u64 {
+        self.reset_at_unix
+            .unwrap_or(self.seen_at_unix.saturating_add(LIMIT_AGE))
+    }
+}
+
+/// One bar of Claude's own usage page, as LEVI Browser read it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageMeter {
+    name: String,
+    used: f64,
+    #[serde(default)]
+    reset_at_unix: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SpaceUsage {
+    space_id: String,
+    space_name: String,
+    seen_at_unix: u64,
+    #[serde(default)]
+    meters: Vec<UsageMeter>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct LimitFile {
     schema: u32,
     signals: Vec<UsageSignal>,
+    #[serde(default)]
+    usage: Vec<SpaceUsage>,
 }
 
-fn read_signals(path: &Path, now: u64) -> Vec<UsageSignal> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Vec::new();
+fn load_limits(dir: &Path) -> Option<LimitFile> {
+    let text = std::fs::read_to_string(dir.join(LIMITS_FILE)).ok()?;
+    serde_json::from_str::<LimitFile>(&text)
+        .ok()
+        .filter(|file| file.schema == 1)
+}
+
+/// Limits that still hold, and the usage bars of the last day.
+pub fn read_limits(dir: &Path, now: u64) -> (Vec<UsageSignal>, Vec<SpaceUsage>) {
+    let Some(file) = load_limits(dir) else {
+        return (Vec::new(), Vec::new());
     };
-    match serde_json::from_str::<SignalFile>(&text) {
-        Ok(file) if file.schema == 1 => file
-            .signals
-            .into_iter()
-            .filter(|s| {
-                now.saturating_sub(s.seen_at_unix) <= SIGNAL_MAX_AGE
-                    && s.message.chars().count() <= 200
-            })
-            .take(20)
-            .collect(),
-        _ => Vec::new(),
+    let signals = file
+        .signals
+        .into_iter()
+        .filter(|signal| signal.ends_at() > now && signal.message.chars().count() <= 200)
+        .take(20)
+        .collect();
+    let usage = file
+        .usage
+        .into_iter()
+        .filter(|space| now.saturating_sub(space.seen_at_unix) < 86_400)
+        .take(20)
+        .collect();
+    (signals, usage)
+}
+
+/// Takes limits out of the file that ended more than `after` seconds ago, and returns them.
+pub fn take_finished_limits(dir: &Path, now: u64, after: u64) -> Result<Vec<UsageSignal>, String> {
+    let Some(mut file) = load_limits(dir) else {
+        return Ok(Vec::new());
+    };
+    let (over, left): (Vec<_>, Vec<_>) = file
+        .signals
+        .into_iter()
+        .partition(|signal| signal.ends_at().saturating_add(after) <= now);
+    if over.is_empty() {
+        return Ok(over);
     }
+    file.signals = left;
+    let body = serde_json::to_vec_pretty(&file).map_err(|error| error.to_string())?;
+    crate::prompts::replace_shared(&dir.join(LIMITS_FILE), &body)?;
+    Ok(over)
 }
 
 #[tauri::command]
 pub fn usage_limit_signals(app: AppHandle) -> Result<Vec<UsageSignal>, String> {
-    let local = app
-        .path()
-        .local_data_dir()
-        .map_err(|error| error.to_string())?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    Ok(read_signals(
-        &ecosystem::manifest_dir(&local).join("usage-limits.json"),
-        now,
-    ))
+    Ok(read_limits(&ecosystem::ecosystem_dir(&app)?, now).0)
 }
 
 #[cfg(test)]
@@ -248,14 +308,38 @@ mod tests {
     }
 
     #[test]
-    fn keeps_only_fresh_well_formed_signals() {
+    fn limits_hold_until_they_end() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("usage-limits.json");
-        assert!(read_signals(&path, 1000).is_empty());
-        std::fs::write(&path, r#"{"schema":1,"signals":[{"spaceId":"a","spaceName":"A","message":"Limit reached","seenAtUnix":10000},{"spaceId":"b","spaceName":"B","message":"old","seenAtUnix":1}]}"#).unwrap();
-        let fresh = read_signals(&path, 10_060);
-        assert_eq!((fresh.len(), fresh[0].space_name.as_str()), (1, "A"));
+        let path = dir.path().join(LIMITS_FILE);
+        assert!(read_limits(dir.path(), 1000).0.is_empty());
+        std::fs::write(&path, r#"{"schema":1,"signals":[
+            {"spaceId":"a","spaceName":"A","message":"Limit reached","seenAtUnix":10000,"resetAtUnix":12000,"later":true},
+            {"spaceId":"b","spaceName":"B","message":"no time","seenAtUnix":10000},
+            {"spaceId":"c","spaceName":"C","message":"over","seenAtUnix":1,"resetAtUnix":10050}],
+            "usage":[{"spaceId":"a","spaceName":"A","seenAtUnix":10000,"meters":[{"name":"Current session","used":43,"resetAtUnix":null}]}]}"#).unwrap();
+        let (signals, usage) = read_limits(dir.path(), 10_060);
+        let names = |rows: &[UsageSignal]| {
+            rows.iter()
+                .map(|row| row.space_name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&signals), ["A", "B"]);
+        assert_eq!(usage[0].meters[0].used, 43.0);
+
+        // The Browser gets its time to say it first.
+        assert!(take_finished_limits(dir.path(), 10_060, 90)
+            .unwrap()
+            .is_empty());
+        let over = take_finished_limits(dir.path(), 10_140, 90).unwrap();
+        assert_eq!(names(&over), ["C"]);
+        assert!(take_finished_limits(dir.path(), 10_140, 90)
+            .unwrap()
+            .is_empty());
+        let kept = std::fs::read_to_string(&path).unwrap();
+        assert!(kept.contains("\"later\": true") && kept.contains("Current session"));
+        assert!(read_limits(dir.path(), 10_000 + LIMIT_AGE).0.is_empty());
+
         std::fs::write(&path, "broken").unwrap();
-        assert!(read_signals(&path, 10_060).is_empty());
+        assert!(read_limits(dir.path(), 10_060).0.is_empty());
     }
 }

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tokio::sync::oneshot;
 use url::{Host, Url};
 use uuid::Uuid;
@@ -427,6 +427,7 @@ pub async fn test_ai_connection(app: AppHandle, slot: String) -> Result<Connecti
         }],
         "You are checking API connectivity. Reply briefly.",
         ToolMode::Text,
+        None,
     )
     .await
     .and_then(completion_text_or_failure)
@@ -542,10 +543,26 @@ pub async fn send_ai_message(app: AppHandle, input: SendMessageInput) -> Result<
         .map_err(|_| "The request cancellation registry is unavailable.".to_owned())?
         .insert(request_id.clone(), cancel_sender);
     let started = Instant::now();
+    // Each piece of reply text goes to the chat window as it arrives; the saved
+    // message below stays the record.
+    let stream_app = app.clone();
+    let stream_id = request_id.clone();
+    let on_delta = move |delta: &str| {
+        let _ = stream_app.emit("ai-stream", json!({"requestId": stream_id, "delta": delta}));
+    };
     let provider_result = cancellable_provider_request(
         async {
             let system = system_prompt(&context, preferred_mode);
-            match send_provider_request(&config, &key, &lines, &system, preferred_mode).await {
+            match send_provider_request(
+                &config,
+                &key,
+                &lines,
+                &system,
+                preferred_mode,
+                Some(&on_delta),
+            )
+            .await
+            {
                 // The provider refused the tool definitions without processing the
                 // request: retry once with the text protocol and remember the choice.
                 Err(failure)
@@ -553,9 +570,16 @@ pub async fn send_ai_message(app: AppHandle, input: SendMessageInput) -> Result<
                 {
                     remember_text_tool_mode(&pool, slot).await;
                     let system = system_prompt(&context, ToolMode::Text);
-                    send_provider_request(&config, &key, &lines, &system, ToolMode::Text)
-                        .await
-                        .map(|completion| (completion, ToolMode::Text))
+                    send_provider_request(
+                        &config,
+                        &key,
+                        &lines,
+                        &system,
+                        ToolMode::Text,
+                        Some(&on_delta),
+                    )
+                    .await
+                    .map(|completion| (completion, ToolMode::Text))
                 }
                 result => result.map(|completion| (completion, preferred_mode)),
             }
@@ -1827,6 +1851,7 @@ async fn send_provider_request(
     messages: &[ChatLine],
     system: &str,
     mode: ToolMode,
+    on_delta: Option<&(dyn Fn(&str) + Send + Sync)>,
 ) -> Result<ProviderCompletion, ProviderFailure> {
     let client = provider_client()?;
     let anthropic = config.provider == "anthropic";
@@ -1835,9 +1860,11 @@ async fn send_provider_request(
     } else {
         format!("{}/chat/completions", config.base_url)
     };
-    let request = client
-        .post(url)
-        .json(&provider_request_body(config, messages, system, mode));
+    let mut body = provider_request_body(config, messages, system, mode);
+    if on_delta.is_some() {
+        body["stream"] = Value::Bool(true);
+    }
+    let request = client.post(url).json(&body);
     let request = if anthropic {
         request
             .header("x-api-key", key)
@@ -1845,10 +1872,43 @@ async fn send_provider_request(
     } else {
         request.bearer_auth(key)
     };
-    let response = request.send().await.map_err(|_| {
+    let mut response = request.send().await.map_err(|_| {
         ProviderFailure::new("The connection ended without a confirmed provider response. The provider may have received the request; LEVI will not resend it automatically.", true)
     })?;
     let status = response.status();
+    let is_stream = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with("text/event-stream"));
+    if let (true, true, Some(on_delta)) = (status.is_success(), is_stream, on_delta) {
+        let read_failed = || {
+            ProviderFailure::new("The reply stream broke off before it finished. The provider may have processed the request; LEVI will not resend it automatically.", true)
+        };
+        let mut stream = StreamAccumulator::new(anthropic);
+        let mut pending = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| read_failed())? {
+            pending.extend_from_slice(&chunk);
+            while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
+                let line: Vec<u8> = pending.drain(..=end).collect();
+                if let Some(delta) = stream
+                    .feed_line(&String::from_utf8_lossy(&line))
+                    .map_err(|message| ProviderFailure::new(message, true))?
+                {
+                    on_delta(&delta);
+                }
+            }
+        }
+        if let Some(delta) = stream
+            .feed_line(&String::from_utf8_lossy(&pending))
+            .map_err(|message| ProviderFailure::new(message, true))?
+        {
+            on_delta(&delta);
+        }
+        return parse_response(&config.provider, &stream.into_response()).map_err(|error| {
+            ProviderFailure::new(format!("{error} The provider may have processed the request; LEVI will not resend it automatically."), true)
+        });
+    }
     let bytes = response.bytes().await.map_err(|_| {
         ProviderFailure::new("The provider responded, but LEVI could not read the response. The request may have been processed; LEVI will not resend it automatically.", true)
     })?;
@@ -1863,6 +1923,181 @@ async fn send_provider_request(
     parse_response(&config.provider, &value).map_err(|error| {
         ProviderFailure::new(format!("{error} The provider may have processed the request; LEVI will not resend it automatically."), true)
     })
+}
+
+/// Rebuilds a streamed reply (server-sent events) into the same JSON shape the
+/// provider sends without streaming, so `parse_response` reads both alike.
+struct StreamAccumulator {
+    anthropic: bool,
+    text: String,
+    finish_reason: Option<String>,
+    usage: serde_json::Map<String, Value>,
+    /// Tool calls by position: name and the argument JSON as it arrives in pieces.
+    tools: Vec<(usize, String, String)>,
+}
+
+impl StreamAccumulator {
+    fn new(anthropic: bool) -> Self {
+        Self {
+            anthropic,
+            text: String::new(),
+            finish_reason: None,
+            usage: serde_json::Map::new(),
+            tools: Vec::new(),
+        }
+    }
+
+    fn tool(&mut self, index: usize) -> &mut (usize, String, String) {
+        if let Some(position) = self.tools.iter().position(|tool| tool.0 == index) {
+            &mut self.tools[position]
+        } else {
+            self.tools.push((index, String::new(), String::new()));
+            self.tools.last_mut().expect("just pushed")
+        }
+    }
+
+    /// Reads one line of the stream; returns reply text to show, if the line had any.
+    fn feed_line(&mut self, line: &str) -> Result<Option<String>, String> {
+        let Some(data) = line.trim_end_matches(['\r', '\n']).strip_prefix("data:") else {
+            return Ok(None);
+        };
+        let data = data.trim();
+        if data.is_empty() || data == "[DONE]" {
+            return Ok(None);
+        }
+        let Ok(event) = serde_json::from_str::<Value>(data) else {
+            return Ok(None);
+        };
+        if let Some(error) = event.get("error").filter(|error| !error.is_null()) {
+            let detail = error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("no details")
+                .chars()
+                .take(300)
+                .collect::<String>();
+            return Err(format!("The provider reported an error part-way through the reply: {detail}. It may have processed the request; LEVI will not resend it automatically."));
+        }
+        let mut delta_text = String::new();
+        if self.anthropic {
+            let index = event.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+            match event.get("type").and_then(Value::as_str) {
+                Some("message_start") => {
+                    if let Some(tokens) = event.pointer("/message/usage/input_tokens") {
+                        self.usage.insert("input_tokens".into(), tokens.clone());
+                    }
+                }
+                Some("content_block_start") => {
+                    let block = event.get("content_block");
+                    if block.and_then(|b| b.get("type")).and_then(Value::as_str) == Some("tool_use")
+                    {
+                        let name = block
+                            .and_then(|b| b.get("name"))
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned();
+                        self.tool(index).1 = name;
+                    }
+                }
+                Some("content_block_delta") => {
+                    let delta = event.get("delta");
+                    if let Some(text) = delta.and_then(|d| d.get("text")).and_then(Value::as_str) {
+                        delta_text.push_str(text);
+                    }
+                    if let Some(json) = delta
+                        .and_then(|d| d.get("partial_json"))
+                        .and_then(Value::as_str)
+                    {
+                        self.tool(index).2.push_str(json);
+                    }
+                }
+                Some("message_delta") => {
+                    if let Some(reason) =
+                        event.pointer("/delta/stop_reason").and_then(Value::as_str)
+                    {
+                        self.finish_reason = Some(reason.to_owned());
+                    }
+                    if let Some(tokens) = event.pointer("/usage/output_tokens") {
+                        self.usage.insert("output_tokens".into(), tokens.clone());
+                    }
+                }
+                _ => {}
+            }
+        } else {
+            if let Some(usage) = event.get("usage").and_then(Value::as_object) {
+                self.usage = usage.clone();
+            }
+            if let Some(choice) = event.pointer("/choices/0") {
+                if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str) {
+                    self.finish_reason = Some(reason.to_owned());
+                }
+                if let Some(text) = choice.pointer("/delta/content").and_then(Value::as_str) {
+                    delta_text.push_str(text);
+                }
+                if let Some(calls) = choice
+                    .pointer("/delta/tool_calls")
+                    .and_then(Value::as_array)
+                {
+                    for (position, call) in calls.iter().enumerate() {
+                        let index = call
+                            .get("index")
+                            .and_then(Value::as_u64)
+                            .map_or(position, |i| i as usize);
+                        let name = call
+                            .pointer("/function/name")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned);
+                        let arguments = call
+                            .pointer("/function/arguments")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned);
+                        let tool = self.tool(index);
+                        if let Some(name) = name {
+                            tool.1.push_str(&name);
+                        }
+                        if let Some(arguments) = arguments {
+                            tool.2.push_str(&arguments);
+                        }
+                    }
+                }
+            }
+        }
+        if delta_text.is_empty() {
+            return Ok(None);
+        }
+        self.text.push_str(&delta_text);
+        Ok(Some(delta_text))
+    }
+
+    fn into_response(self) -> Value {
+        let mut tools = self.tools;
+        tools.sort_by_key(|tool| tool.0);
+        if self.anthropic {
+            let mut content = vec![json!({"type":"text","text":self.text})];
+            content.extend(tools.into_iter().filter(|tool| !tool.1.is_empty()).map(
+                |(_, name, raw)| {
+                    let input = if raw.trim().is_empty() {
+                        json!({})
+                    } else {
+                        serde_json::from_str(&raw).unwrap_or(Value::Null)
+                    };
+                    json!({"type":"tool_use","name":name,"input":input})
+                },
+            ));
+            json!({"content":content,"stop_reason":self.finish_reason,"usage":self.usage})
+        } else {
+            let calls: Vec<Value> = tools
+                .into_iter()
+                .filter(|tool| !tool.1.is_empty())
+                .map(|(_, name, raw)| json!({"function":{"name":name,"arguments":raw}}))
+                .collect();
+            let mut message = json!({"content":self.text});
+            if !calls.is_empty() {
+                message["tool_calls"] = Value::Array(calls);
+            }
+            json!({"choices":[{"message":message,"finish_reason":self.finish_reason}],"usage":self.usage})
+        }
+    }
 }
 
 fn completion_text_or_failure(completion: ProviderCompletion) -> Result<String, ProviderFailure> {
@@ -2113,6 +2348,54 @@ fn db_error(error: sqlx::Error) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn streamed_replies_rebuild_into_the_same_completion() {
+        let mut openai = super::StreamAccumulator::new(false);
+        let mut shown = String::new();
+        for line in [
+            "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\r\n",
+            ": keep-alive\n",
+            "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n",
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"create_task\",\"arguments\":\"{\\\"title\"}}]}}]}\n",
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\":\\\"x\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":2,\"total_tokens\":7}}\n",
+            "data: [DONE]\n",
+        ] {
+            if let Some(delta) = openai.feed_line(line).unwrap() {
+                shown.push_str(&delta);
+            }
+        }
+        assert_eq!(shown, "Hello");
+        let done = super::parse_response("openai_compatible", &openai.into_response()).unwrap();
+        assert_eq!(done.text, "Hello");
+        assert_eq!(done.finish_reason.as_deref(), Some("tool_calls"));
+        assert_eq!(done.total_tokens, Some(7));
+        assert_eq!(done.tool_calls.len(), 1);
+        assert_eq!(
+            done.tool_calls[0].arguments,
+            serde_json::json!({"title":"x"})
+        );
+
+        let mut anthropic = super::StreamAccumulator::new(true);
+        for line in [
+            "event: message_start\n",
+            "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":9}}}\n",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":3}}\n",
+        ] {
+            anthropic.feed_line(line).unwrap();
+        }
+        let done = super::parse_response("anthropic", &anthropic.into_response()).unwrap();
+        assert_eq!(done.text, "Hi");
+        assert_eq!(done.prompt_tokens, Some(9));
+        assert_eq!(done.completion_tokens, Some(3));
+        assert!(done.tool_calls.is_empty());
+
+        let mut broken = super::StreamAccumulator::new(true);
+        assert!(broken
+            .feed_line("data: {\"type\":\"error\",\"error\":{\"message\":\"overloaded\"}}")
+            .is_err());
+    }
+
     use super::*;
     use sqlx::migrate::{Migration, MigrationType, Migrator};
     use sqlx::sqlite::SqlitePoolOptions;

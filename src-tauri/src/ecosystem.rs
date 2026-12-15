@@ -37,7 +37,14 @@ pub fn manifest_dir(local_data_dir: &Path) -> PathBuf {
     local_data_dir.join("LEVI").join("ecosystem")
 }
 
-fn ecosystem_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+/// Tests of the whole app point `LEVI_ECOSYSTEM_DIR` at a folder of their own.
+pub fn ecosystem_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    if let Some(dir) = std::env::var_os("LEVI_ECOSYSTEM_DIR") {
+        let dir = PathBuf::from(dir);
+        if dir.is_absolute() {
+            return Ok(dir);
+        }
+    }
     app.path()
         .local_data_dir()
         .map(|local| manifest_dir(&local))
@@ -92,7 +99,7 @@ pub struct OpenInSpaceResult {
     pub host: String,
 }
 
-fn valid_space_id(id: &str) -> bool {
+pub fn valid_space_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 80
         && id
@@ -193,7 +200,7 @@ fn trusted_browser_executable(raw: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn browser_status(dir: &Path) -> BrowserStatus {
+pub fn browser_status(dir: &Path) -> BrowserStatus {
     match load_browser_manifest(dir) {
         Ok(None) => BrowserStatus {
             registered: false,
@@ -223,6 +230,20 @@ fn browser_status(dir: &Path) -> BrowserStatus {
             }
         }
     }
+}
+
+/// The program and the Space for a request to LEVI Browser, checked against its registration.
+pub fn browser_for_space(dir: &Path, space_id: &str) -> Result<(PathBuf, Space), String> {
+    let manifest = load_browser_manifest(dir)?.ok_or_else(|| NOT_REGISTERED.to_owned())?;
+    let space = manifest
+        .spaces
+        .iter()
+        .find(|space| space.id == space_id)
+        .cloned()
+        .ok_or_else(|| {
+            "That Space is no longer in LEVI Browser. Choose another Space.".to_owned()
+        })?;
+    Ok((trusted_browser_executable(&manifest.executable)?, space))
 }
 
 #[derive(Serialize)]
@@ -357,17 +378,7 @@ pub async fn open_in_levi_browser(
     if !valid_space_id(&space_id) {
         return Err("That Space identifier is invalid.".into());
     }
-    let manifest =
-        load_browser_manifest(&ecosystem_dir(&app)?)?.ok_or_else(|| NOT_REGISTERED.to_owned())?;
-    let space = manifest
-        .spaces
-        .iter()
-        .find(|space| space.id == space_id)
-        .cloned()
-        .ok_or_else(|| {
-            "That Space is no longer in LEVI Browser. Choose another Space.".to_owned()
-        })?;
-    let executable = trusted_browser_executable(&manifest.executable)?;
+    let (executable, space) = browser_for_space(&ecosystem_dir(&app)?, &space_id)?;
     let child = Command::new(&executable)
         .args(["--space", space.id.as_str(), "--open", url.as_str()])
         .spawn()

@@ -1,0 +1,266 @@
+/* LEVI Cyber · light neumorphic theme. Loaded last.
+   Cybercore frame (thin grid lines, wide display type, mono labels, noise textures)
+   on soft raised and pressed-in light-grey surfaces. Blue is the main accent; each
+   sidebar group has its own hue. Every text colour here is 7:1 or better on the
+   surface it sits on, and nothing is under 13px. */
+@import "@fontsource-variable/unbounded/wght.css";
+@import "@fontsource/departure-mono/400.css";
+
+:root {
+  color-scheme: light;
+  /* surfaces */
+  --cy-bg: #E2E4E8;
+  --cy-panel: #E6E8EC;
+  --cy-hi: #FFFFFF;
+  --cy-lo: #B3B8C1;
+  --cy-line: #8E949E;
+  --cy-line-soft: #C3C7CE;
+  /* ink: 15.9, 10.6 and 8.0 to 1 on --cy-bg */
+  --cy-ink: #0E1013;
+  --cy-ink-2: #2A2E35;
+  --cy-ink-3: #3B4049;
+  /* hues: a fill takes white (or ink for amber), -ink is text on grey, -tint a soft tile */
+  --cy-blue: #1747C8;   --cy-blue-ink: #123A9E;   --cy-blue-tint: #D0DBF5;
+  --cy-violet: #5B21B6; --cy-violet-ink: #4C1D95; --cy-violet-tint: #DDD3F3;
+  --cy-teal: #0B5D55;   --cy-teal-ink: #08463F;   --cy-teal-tint: #CBE5E0;
+  --cy-amber: #F2B84B;  --cy-amber-ink: #5C3900;  --cy-amber-tint: #F3E2BC;
+  --cy-coral: #F59A7E;  --cy-coral-ink: #8A1F12;  --cy-coral-tint: #F9E1D9;
+  /* depth */
+  --cy-raised: 7px 7px 16px var(--cy-lo), -7px -7px 16px var(--cy-hi);
+  --cy-raised-sm: 4px 4px 9px var(--cy-lo), -4px -4px 9px var(--cy-hi);
+  --cy-inset: inset 4px 4px 9px var(--cy-lo), inset -4px -4px 9px var(--cy-hi);
+  --cy-inset-sm: inset 2px 2px 5px var(--cy-lo), inset -2px -2px 5px var(--cy-hi);
+  --cy-display: "Unbounded Variable", "Unbounded", "Bahnschrift", sans-serif;
+  --cy-mono-font: "Departure Mono", "Cascadia Mono", Consolas, monospace;
+  --cy-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --cy-ease: cubic-bezier(.2, .75, .25, 1);
+
+  /* The older token names, mapped onto the light theme so every page follows. */
+  --levi-gunmetal: var(--cy-bg);
+  --levi-black: var(--cy-bg);
+  --levi-carbon: var(--cy-bg);
+  --levi-carbon-weave: none;
+  --levi-lunar: var(--cy-ink);
+  --levi-surface-0: var(--cy-bg);
+  --levi-surface-1: var(--cy-panel);
+  --levi-surface-2: var(--cy-panel);
+  --levi-surface-3: #DADDE2;
+  --levi-surface-4: #D2D5DB;
+  --levi-text-primary: var(--cy-ink);
+  --levi-text-secondary: var(--cy-ink-2);
+  --levi-text-muted: var(--cy-ink-3);
+  --levi-text-disabled: #474C55;
+  --levi-border-subtle: var(--cy-line-soft);
+  --levi-border-strong: var(--cy-line);
+  --levi-blue-border: var(--cy-line);
+  --levi-blue-soft: var(--cy-blue-ink);
+  --levi-danger: var(--cy-coral-ink);
+  --levi-status-success: var(--cy-teal-ink);
+  --levi-status-warning: var(--cy-amber-ink);
+  --levi-status-danger: var(--cy-coral-ink);
+  --levi-status-info: var(--cy-blue-ink);
+  --levi-font-display: var(--cy-display);
+  --levi-elevation-1: var(--cy-raised-sm);
+  --levi-elevation-2: var(--cy-raised);
+  --levi-elevation-3: 10px 10px 26px var(--cy-lo), -8px -8px 22px var(--cy-hi);
+  --levi-elevation-4: 14px 14px 34px #9EA4AE, -10px -10px 26px var(--cy-hi);
+  /* accent (set again by Settings → accent) */
+  --levi-crimson: var(--cy-blue-ink);
+  --levi-navy: var(--cy-blue-ink);
+  --levi-lime: var(--cy-blue-ink);
+  --levi-crimson-soft: var(--cy-blue);
+  --levi-crimson-wash: #123A9E14;
+  --levi-text-on-accent: #FFFFFF;
+  --levi-focus-ring: 0 0 0 3px #123A9E55;
+}
+
+html, body { background: var(--cy-bg); color: var(--cy-ink); }
+body { font-family: var(--cy-sans); }
+::selection { background: var(--cy-blue-tint); color: var(--cy-ink); }
+:focus-visible { outline: 3px solid var(--cy-blue) !important; outline-offset: 2px; }
+.app-shell, body, .levi-nav-shell { background: var(--cy-bg) !important; background-image: none !important; }
+.workspace-scroll { scrollbar-color: var(--cy-line) transparent; }
+
+/* ---------- type: wide display for headings, small mono for labels ---------- */
+h1, h2, .metric-value, .brand strong { font-family: var(--cy-display); font-stretch: normal; text-transform: none; letter-spacing: -.01em; color: var(--cy-ink); }
+h1 { font-weight: 800; letter-spacing: -.03em; }
+h2 { font-weight: 700; }
+.eyebrow, .nav-caption, kbd { font-family: var(--cy-mono-font) !important; letter-spacing: .06em; }
+.cy-mono { font: 13px/1.2 var(--cy-mono-font); letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---------- surfaces: cards raised, fields pressed in ---------- */
+.panel, .metric-card, .feature-panel, .form-panel, .list-panel, .seat-meter, .today-panel, .command-side-panel, .future-page, .settings-section, .settings-card,
+.reminder-card, .account-card, .profile-card, .task-card, .board-column, .handoff-card, .checkpoint-card, .ai-chat-panel, .ai-conversation-list, .ai-settings,
+.insight-card, .chart-card, .activity-day, .levi-sheet, .palette, .levi-bell-panel, .levi-apps-panel, .confirm-dialog, dialog, .modal {
+  background: var(--cy-panel) !important; color: var(--cy-ink);
+  border: 1px solid #FFFFFFAA !important; border-radius: 20px; box-shadow: var(--cy-raised) !important;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
+  background: var(--cy-bg) !important; color: var(--cy-ink) !important; border: 1px solid transparent !important;
+  box-shadow: var(--cy-inset-sm) !important; border-radius: 12px;
+}
+input::placeholder, textarea::placeholder { color: #474C55 !important; }
+input:focus, select:focus, textarea:focus { border-color: var(--cy-blue) !important; }
+table { color: var(--cy-ink-2); }
+th { color: var(--cy-ink-3); font-family: var(--cy-mono-font); font-weight: 400; letter-spacing: .05em; }
+td, th { border-color: var(--cy-line-soft) !important; }
+hr { border-color: var(--cy-line-soft); }
+a { color: var(--cy-blue-ink); }
+
+/* ---------- buttons ---------- */
+.button-primary, .button-open, .quick-add, .button-create, .button-save, .send-button, .global-assistant-composer > button {
+  color: #FFFFFF !important; background: var(--cy-blue-ink) !important; border: 1px solid var(--cy-blue-ink) !important; border-radius: 999px;
+  box-shadow: 4px 4px 10px var(--cy-lo), -4px -4px 10px var(--cy-hi) !important;
+}
+.button-primary:hover:not(:disabled), .button-open:hover:not(:disabled), .quick-add:hover:not(:disabled), .button-create:hover:not(:disabled), .button-save:hover:not(:disabled) { background: #0E2F80 !important; }
+.button-secondary, .button-ghost, .levi-back, .navigation-toggle, .levi-drawer-close, .levi-jarvis-button, .text-button.boxed {
+  color: var(--cy-ink) !important; background: var(--cy-panel) !important; border: 1px solid #FFFFFFAA !important; border-radius: 999px;
+  box-shadow: var(--cy-raised-sm) !important;
+}
+.button-secondary:hover:not(:disabled), .levi-back:hover, .navigation-toggle:hover { box-shadow: var(--cy-raised) !important; color: var(--cy-ink) !important; }
+.button-secondary:active:not(:disabled), .button-primary:active:not(:disabled) { box-shadow: var(--cy-inset-sm) !important; }
+.text-button { color: var(--cy-blue-ink) !important; }
+/* disabled stays readable (7:1) and looks flat rather than faded */
+button:disabled { color: #474C55 !important; cursor: not-allowed; }
+.button-primary:disabled, .send-button:disabled, .global-assistant-composer > button:disabled {
+  background: #C3C7CE !important; border-color: #C3C7CE !important; color: #2A2E35 !important; box-shadow: none !important;
+}
+.button-danger, .danger-button { color: #FFFFFF !important; background: var(--cy-coral-ink) !important; border-color: var(--cy-coral-ink) !important; }
+
+/* ---------- notices ---------- */
+.inline-notice { background: var(--cy-blue-tint) !important; color: var(--cy-ink) !important; border: 0 !important; border-radius: 14px; }
+.inline-error, .database-error { background: var(--cy-coral-tint) !important; color: var(--cy-coral-ink) !important; border: 0 !important; border-radius: 14px; }
+.inline-error *, .database-error * { color: var(--cy-coral-ink) !important; }
+
+/* ---------- shell: pinned sidebar on wide windows ---------- */
+.levi-nav-shell .topbar { height: 60px; background: var(--cy-bg) !important; border-bottom: 1px solid var(--cy-line) !important; padding: 0 22px; gap: 0; }
+.cy-cell { display: flex; align-items: center; height: 100%; padding: 0 16px; border-right: 1px solid var(--cy-line); color: var(--cy-ink-2); white-space: nowrap; }
+.cy-cell:first-of-type { padding-left: 4px; }
+.levi-nav-shell .top-actions { gap: 10px; }
+.levi-nav-shell .top-actions .searchbox { border-radius: 999px !important; box-shadow: var(--cy-inset-sm) !important; background: var(--cy-bg) !important; border: 0 !important; color: var(--cy-ink-3) !important; height: 40px; }
+.levi-nav-shell .top-actions .searchbox kbd { box-shadow: var(--cy-raised-sm); border: 0; border-radius: 8px; color: var(--cy-ink-2); background: var(--cy-panel); }
+.levi-jarvis-button { background: var(--cy-blue-ink) !important; color: #FFFFFF !important; border-color: var(--cy-blue-ink) !important; height: 40px !important; padding: 0 16px !important; }
+.levi-jarvis-button svg { color: #FFFFFF !important; }
+.levi-jarvis-button kbd { display: none; }
+.levi-app-switcher-button, .levi-bell-button, .levi-nav-shell .top-actions > button:not(.searchbox):not(.levi-jarvis-button) {
+  border-radius: 50% !important; background: var(--cy-panel) !important; box-shadow: var(--cy-raised-sm) !important; border: 0 !important; color: var(--cy-ink) !important;
+}
+
+.app-shell.cy-pinned .sidebar { position: relative !important; transform: none !important; inset: auto; z-index: 3; flex: 0 0 276px; width: 276px !important; max-width: none; height: 100%;
+  display: flex !important; flex-direction: column; gap: 18px; padding: 22px 20px 18px; background: var(--cy-bg) !important; border-right: 1px solid var(--cy-line) !important; box-shadow: none !important; }
+.app-shell.cy-pinned .navigation-toggle, .app-shell.cy-pinned .levi-drawer-close, .app-shell.cy-pinned .sidebar-scrim,
+.app-shell.cy-pinned .levi-toptabs, .app-shell.cy-pinned .levi-tabbar { display: none !important; }
+.sidebar { background: var(--cy-bg) !important; color: var(--cy-ink); }
+.cy-brand { display: flex; align-items: flex-end; justify-content: space-between; padding: 2px 6px 14px; border-bottom: 1px solid var(--cy-line); }
+.cy-brand b { font: 800 30px/1 var(--cy-display); letter-spacing: -.02em; color: var(--cy-ink); }
+.cy-brand span { text-align: right; color: var(--cy-ink-3); }
+.cy-groups { display: grid; gap: 18px; align-content: start; overflow-y: auto; min-height: 0; padding: 4px; margin: -4px; }
+.cy-group { display: grid; gap: 4px; --c: var(--cy-blue); --ci: var(--cy-blue-ink); --ct: var(--cy-blue-tint); }
+.cy-g2 { --c: var(--cy-violet); --ci: var(--cy-violet-ink); --ct: var(--cy-violet-tint); }
+.cy-g3 { --c: var(--cy-teal); --ci: var(--cy-teal-ink); --ct: var(--cy-teal-tint); }
+.cy-g4 { --c: var(--cy-amber); --ci: var(--cy-amber-ink); --ct: var(--cy-amber-tint); }
+.cy-g5 { --c: var(--cy-coral-ink); --ci: var(--cy-coral-ink); --ct: var(--cy-coral-tint); }
+.cy-group-h { display: flex; align-items: center; gap: 10px; padding: 0 8px 4px; color: var(--cy-ink-2); }
+.cy-group-h i { font-style: normal; color: var(--ci); }
+.cy-group-h::after { content: ""; flex: 1; height: 1px; background: var(--cy-line-soft); }
+.cy-group-h kbd { order: 3; font-size: 13px; color: var(--cy-ink-3); }
+.cy-nav { display: flex; align-items: center; gap: 13px; width: 100%; padding: 5px 12px 5px 6px; border: 0; border-radius: 14px; background: none; color: var(--cy-ink-2); font: 500 14.5px/1.2 var(--cy-sans); text-align: left; cursor: pointer; position: relative;
+  transition: box-shadow .25s var(--cy-ease), color .2s, transform .15s; }
+.cy-nav:hover:not(.is-on) { box-shadow: var(--cy-raised-sm); color: var(--cy-ink); }
+.cy-nav:active { transform: scale(.98); }
+.cy-nav.is-on { box-shadow: var(--cy-inset); color: var(--cy-ink); font-weight: 650; }
+.cy-nav.is-on::before { content: ""; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--c); }
+.cy-ti { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--ct); color: var(--ci); transition: background .25s, color .25s, transform .3s var(--cy-ease); }
+.cy-nav:hover .cy-ti { transform: rotate(-6deg) scale(1.06); }
+.cy-nav.is-on .cy-ti { background: var(--c); color: #FFFFFF; }
+.cy-g4 .cy-nav.is-on .cy-ti { color: var(--cy-ink); }
+.cy-status { margin-top: auto; border-radius: 14px; box-shadow: var(--cy-inset-sm); padding: 10px 12px; display: grid; gap: 5px; color: var(--cy-ink-2); }
+.cy-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cy-blue); margin-right: 8px; vertical-align: 1px; }
+/* the drawer (narrow windows) uses the same items */
+.levi-drawer:not(.cy-side-pinned) .cy-groups { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+/* ---------- top tabs and tab bar on narrow windows ---------- */
+.levi-toptabs, .levi-tabbar { background: var(--cy-bg) !important; border-color: var(--cy-line) !important; }
+.levi-toptabs button, .levi-tabbar button { color: var(--cy-ink-3) !important; }
+.levi-toptabs button.is-on, .levi-tabbar button.is-on { color: var(--cy-ink) !important; }
+.tab-indicator { background: var(--cy-blue) !important; }
+
+/* ---------- page headers on every section ---------- */
+.feature-header h1, .page-heading h1 { font-size: 34px; }
+.eyebrow { color: var(--cy-ink-3) !important; font-size: 13px; }
+.status-pill, .badge, .pill-tag, .chip, .tag { font-family: var(--cy-mono-font); letter-spacing: .04em; }
+
+/* ---------- toast ---------- */
+.levi-shell-toast { background: var(--cy-ink) !important; color: #FFFFFF !important; border-radius: 12px; box-shadow: var(--cy-raised); }
+
+/* ---------- motion ---------- */
+@media (prefers-reduced-motion: reduce) { .cy-nav, .cy-ti { transition: none; } }
+:root[data-reduce-motion="on"] .cy-nav, :root[data-reduce-motion="on"] .cy-ti { transition: none; }
+
+/* ---------- controls: every field, button and switch has a visible edge ---------- */
+:root { --cy-edge: #737985; } /* 3.3:1 against the panels, enough for a control's outline */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { border: 1px solid var(--cy-edge) !important; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, select:focus, textarea:focus { border-color: var(--cy-blue) !important; box-shadow: var(--cy-inset-sm), 0 0 0 3px #1747C833 !important; outline: none; }
+select { padding-right: 28px !important; }
+
+/* Search fields: one pill, icon and text on the same centre line. */
+.searchbox, .dashboard-search-field {
+  display: flex !important; align-items: center !important; gap: 10px; height: 40px !important; padding: 0 14px !important; box-sizing: border-box;
+  border-radius: 999px !important; background: var(--cy-bg) !important; border: 1px solid var(--cy-edge) !important; box-shadow: var(--cy-inset-sm) !important; color: var(--cy-ink-2) !important;
+}
+.searchbox:focus-within, .dashboard-search-field:focus-within { border-color: var(--cy-blue) !important; box-shadow: var(--cy-inset-sm), 0 0 0 3px #1747C833 !important; }
+.searchbox > svg, .dashboard-search-field > svg { flex: none; color: var(--cy-ink-2); }
+.searchbox input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .dashboard-search-field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  flex: 1; min-width: 0; height: 100% !important; margin: 0 !important; padding: 0 !important; align-self: stretch;
+  border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+  font: 14px/normal var(--cy-sans) !important; color: var(--cy-ink) !important;
+}
+.searchbox input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, .dashboard-search-field input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus { box-shadow: none !important; outline: none; border: 0 !important; }
+.levi-nav-shell .top-actions .searchbox { border: 1px solid var(--cy-edge) !important; }
+
+/* Buttons that are not filled get an outline, so they read as buttons. */
+.button-secondary, .button-ghost, .levi-back, .navigation-toggle, .text-button.boxed, .modal-actions .button-secondary, .card-icon-button,
+button.cy-chip, .cy-switch, .levi-app-switcher-button, .levi-bell-button { border: 1px solid var(--cy-edge) !important; }
+.button-secondary:hover:not(:disabled), button.cy-chip:hover { border-color: var(--cy-blue) !important; color: var(--cy-blue-ink) !important; }
+button.cy-chip { color: var(--cy-blue-ink); }
+
+/* Switches: settings and auto-assignment toggles. Off is a grey track, on is blue. */
+.settings-toggle, .auto-assignment-toggle { display: inline-flex !important; align-items: center; gap: 10px; cursor: pointer; color: var(--cy-ink) !important; }
+.settings-toggle input[type="checkbox"], .auto-assignment-toggle input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 22px; margin: 0; border-radius: 11px; cursor: pointer;
+  background: #C9CDD4; border: 1px solid var(--cy-edge); transition: background .2s, border-color .2s;
+}
+.settings-toggle input[type="checkbox"]::before, .auto-assignment-toggle input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 1px 1px 3px #0E101355; transition: transform .25s var(--cy-ease);
+}
+.settings-toggle input[type="checkbox"]:checked, .auto-assignment-toggle input[type="checkbox"]:checked { background: var(--cy-blue); border-color: var(--cy-blue); }
+.settings-toggle input[type="checkbox"]:checked::before, .auto-assignment-toggle input[type="checkbox"]:checked::before { transform: translateX(18px); }
+/* Plain checkboxes stay checkboxes, just larger and blue. */
+input[type="checkbox"]:not(.settings-toggle input):not(.auto-assignment-toggle input), input[type="radio"] { accent-color: var(--cy-blue); width: 17px; height: 17px; }
+/* Overview's auto-assign switch: a visible track when off. */
+.cy-knob { background: #C9CDD4 !important; box-shadow: none !important; border: 1px solid var(--cy-edge); }
+.cy-knob::after { background: #FFFFFF !important; top: 2px !important; left: 2px !important; }
+.cy-switch[aria-checked="true"] .cy-knob { background: var(--cy-blue) !important; border-color: var(--cy-blue); }
+.cy-switch { padding: 6px 10px !important; border-radius: 12px !important; }
+
+/* ---------- sidebar on shorter windows: tighter rows so all sections fit ---------- */
+@media (max-height: 900px) {
+  .app-shell.cy-pinned .sidebar { gap: 12px; padding-top: 16px; padding-bottom: 12px; }
+  .cy-brand { padding-bottom: 10px; }
+  .cy-brand b { font-size: 26px; }
+  .cy-groups { gap: 8px; }
+  .cy-group { gap: 1px; }
+  .cy-group-h { padding-bottom: 2px; }
+  .cy-group-h kbd { display: none; }
+  .cy-nav { padding: 3px 12px 3px 6px; gap: 11px; font-size: 14px; }
+  .cy-ti { width: 26px; height: 26px; border-radius: 8px; }
+  .cy-status { padding: 7px 12px; }
+  .cy-status span + span { display: none; }
+}
+.workspace-scroll .searchbox { min-width: min(320px, 100%); }
+
+/* JARVIS reply while it streams in */
+.streaming-reply-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; color: var(--cy-ink); }
+.streaming-reply-text::after { content: ""; display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cy-blue); animation: cy-caret 1s steps(1) infinite; }
+@keyframes cy-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .streaming-reply-text::after { animation: none; } }

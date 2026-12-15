@@ -9,13 +9,15 @@ export const PREFERENCES_EVENT = 'levi:preferences-changed'
 
 export interface Accent { id: string; label: string; base: string; soft: string; onAccent: string }
 
-/** Carbon stays the surface; only the accent changes. Each passes 4.5:1 text on carbon. */
+/** The light surface stays; only the accent changes. Each passes 7:1 as text on the
+ *  page background, and white text on it passes 7:1 too. Ids are kept from the dark theme
+ *  so saved choices still load. */
 export const ACCENTS: readonly Accent[] = [
-  { id: 'ice', label: 'Ice Blue', base: '#8CC4FF', soft: '#A9D3FF', onAccent: '#07121F' },
-  { id: 'mint', label: 'Mint', base: '#7FE0C2', soft: '#A3EBD4', onAccent: '#06170F' },
-  { id: 'copper', label: 'Copper', base: '#E0A070', soft: '#EBBA93', onAccent: '#1A0F06' },
-  { id: 'violet', label: 'Violet', base: '#B9A4FF', soft: '#CFC0FF', onAccent: '#120A26' },
-  { id: 'white', label: 'Frost White', base: '#E6EAF0', soft: '#F4F6F9', onAccent: '#0E0F10' },
+  { id: 'ice', label: 'Signal Blue', base: '#123A9E', soft: '#1747C8', onAccent: '#FFFFFF' },
+  { id: 'mint', label: 'Deep Teal', base: '#08463F', soft: '#0B5D55', onAccent: '#FFFFFF' },
+  { id: 'copper', label: 'Copper', base: '#6E2E0E', soft: '#8A3B12', onAccent: '#FFFFFF' },
+  { id: 'violet', label: 'Violet', base: '#4C1D95', soft: '#5B21B6', onAccent: '#FFFFFF' },
+  { id: 'white', label: 'Graphite', base: '#1E2329', soft: '#2A2E35', onAccent: '#FFFFFF' },
 ]
 
 export type BellCategory = 'reminder' | 'overdue' | 'handoff' | 'limit' | 'signal'

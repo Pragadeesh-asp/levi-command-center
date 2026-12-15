@@ -3,6 +3,7 @@ import type Database from '@tauri-apps/plugin-sql'
 import { invoke } from '@tauri-apps/api/core'
 import { Bell } from 'lucide-react'
 import type { UsageSignal } from '../ecosystem/today'
+import { clock, timeLeft } from '../prompts/prompts'
 import { loadPreferences, PREFERENCES_EVENT } from '../settings/preferences'
 
 interface Item { key: string; kind: 'reminder' | 'overdue' | 'handoff' | 'limit' | 'signal'; title: string; detail: string; section: string }
@@ -35,7 +36,7 @@ export function NotificationBell({ db, onNavigate }: { db: Database | null; onNa
       db.select<{ id: string; name: string }[]>("SELECT e.id, a.name FROM usage_limit_events e JOIN accounts a ON a.id = e.account_id WHERE e.status = 'waiting' AND e.reset_at IS NOT NULL AND datetime(e.reset_at) <= datetime('now')"),
     ])
     setItems([
-      ...signals.map(s => ({ key: `s${s.spaceId}`, kind: 'signal' as const, title: s.spaceName, detail: `“${s.message}” · mark the account limited if it is true`, section: 'AI Workforce' })),
+      ...signals.map(s => ({ key: `s${s.spaceId}`, kind: 'signal' as const, title: s.spaceName, detail: s.resetAtUnix ? `Ready again at ${clock(s.resetAtUnix)}, in ${timeLeft(s.resetAtUnix)}` : `“${s.message}”`, section: 'Prompts' })),
       ...reminders.map(r => ({ key: `r${r.id}`, kind: 'reminder' as const, title: r.title, detail: `Due ${r.due_at}`, section: 'Reminders' })),
       ...overdue.map(t => ({ key: `t${t.id}`, kind: 'overdue' as const, title: t.title, detail: `Deadline ${t.deadline}`, section: 'Tasks' })),
       ...handoffs.map(h => ({ key: `h${h.id}`, kind: 'handoff' as const, title: h.title, detail: h.status.replaceAll('_', ' '), section: 'Handoff Center' })),

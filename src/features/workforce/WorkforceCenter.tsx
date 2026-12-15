@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type Database from '@tauri-apps/plugin-sql'
 import { Activity, ArrowUpRight, Bell, CircleAlert, FolderKanban, ListTodo, UserRound, UsersRound } from 'lucide-react'
 import { errorMessage } from '../../lib/database'
+import { localInput, timeLeft } from '../prompts/prompts'
 import './workforce.css'
 
 interface Worker {
@@ -145,7 +146,7 @@ export function WorkforceCenter({ db }: { db: Database }) {
 
   return <div className="feature-page workforce-page command-page">
     <div className="feature-header"><div><div className="eyebrow"><span className="live-pulse"/> OPERATIONS / WORKFORCE</div><h1>AI Workforce Center</h1><p>Operational status from registered accounts, tasks, reminders and activity records.</p></div><button className="button-secondary" onClick={() => void reload()}><Activity size={14}/> Refresh</button></div>
-    {signals.map(signal => <div key={signal.spaceId} className="inline-notice usage-signal" role="status"><span><strong>Claude shows a usage limit in {signal.spaceName}:</strong> “{signal.message}” Use <em>Mark usage limited</em> on the account signed in there if it is right.</span></div>)}
+    {signals.map(signal => <div key={signal.spaceId} className="inline-notice usage-signal" role="status"><span><strong>Claude shows a usage limit in {signal.spaceName}:</strong> “{signal.message}”{signal.resetAtUnix ? ` Ready again in ${timeLeft(signal.resetAtUnix)}.` : ''} Use <em>Mark usage limited</em> on the account signed in there if it is right.</span></div>)}
     {error && <div className="inline-error" role="alert">Workforce records could not be loaded: {error}</div>}
     <section className="command-metrics" aria-label="Workforce summary">
       {[
@@ -162,7 +163,7 @@ export function WorkforceCenter({ db }: { db: Database }) {
         {workers.length ? <div className="worker-table">{workers.map(worker => { const state = workerState(worker); return <article className="worker-row" key={worker.id}>
           <div className="worker-avatar"><UserRound size={16}/></div><div className="worker-identity"><strong>{worker.name}</strong><span>{worker.browser_name} · {worker.profile_name}</span></div>
           <span className={`worker-state ${state.tone}`}>{state.label}</span><div className="worker-task"><strong>{worker.task_title ?? 'No assigned active task'}</strong><span>{[worker.project_name, worker.task_status?.replaceAll('_', ' ')].filter(Boolean).join(' · ') || `${worker.browser_status} browser · ${worker.profile_status} profile`}</span>{worker.limit_message && <small className="worker-limit-detail" title={worker.limit_message}>{worker.reset_status === 'confirmed' ? `Reset reported ${worker.reset_at}` : 'Reset time unknown'} · ${worker.limit_message}</small>}</div>
-          <button className="usage-limit-button" onClick={() => { setLimitTarget(worker); setLimitForm({ ...emptyLimit, exact_message: signals.length === 1 ? signals[0].message : '' }); setLimitError('') }}>Mark usage limited</button>
+          <button className="usage-limit-button" onClick={() => { setLimitTarget(worker); setLimitForm({ ...emptyLimit, exact_message: signals.length === 1 ? signals[0].message : '', reset_at: signals.length === 1 && signals[0].resetAtUnix ? localInput(signals[0].resetAtUnix) : '' }); setLimitError('') }}>Mark usage limited</button>
           {worker.limit_message && state.label === 'Waiting' && <button className="resume-worker-button" onClick={() => { setResumeTarget(worker); setResetVerified(false); setResumeAuthorized(false); setResumeError('') }}>Resume same account</button>}
         </article> })}</div> : <div className="command-empty">No registered accounts are available to display.</div>}
         <div className="command-footnote">“Working” reflects the account’s explicitly saved status and an in-progress task. Browser launch alone is not treated as work activity.</div>

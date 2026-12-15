@@ -49,7 +49,7 @@ body { color: var(--levi-text-primary); background: var(--levi-background-app); 
 input, select, textarea { color: var(--levi-text-primary); background-color: var(--levi-surface-0); border-color: #435071; border-radius: var(--levi-radius-sm); }
 input::placeholder, textarea::placeholder { color: var(--levi-text-muted); }
 input:focus, select:focus, textarea:focus { border-color: var(--levi-blue-soft); }
-.modal-backdrop { background: #070809B8; }
+.modal-backdrop { background: color-mix(in srgb, var(--cy-ink) 30%, transparent); }
 .form-modal { background: var(--levi-surface-2); box-shadow: var(--levi-elevation-4); }
 .profile-row, .detected-row, .quick-account-row, .overview-task-row, .reminder-row-actions, .checkpoint-detail, .ai-conversation-row, .ai-message { border-color: var(--levi-border-subtle); }
 .chart-placeholder, .chart-area, .chart-orb, .quick-empty, .list-empty, .empty-feature, .no-profiles, .future-page { background: var(--levi-surface-0); border-color: var(--levi-border-subtle); border-radius: var(--levi-radius-md); }

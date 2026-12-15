@@ -1,0 +1,30 @@
+.prompts-page { max-width: 1000px; }
+.prompts-page p { line-height: 1.55; }
+.prompts-page > .panel, .prompts-page .prompt-list, .prompts-page .empty-feature { margin-top: 18px; }
+.prompts-limits, .prompts-form { padding: 18px 20px; }
+.prompts-limits h2 { margin: 0 0 8px; font-size: 17px; }
+.prompts-limits p { margin: 0; color: var(--cy-ink-2); font-size: 14px; }
+.prompts-limits p + p { margin-top: 8px; }
+.prompts-limit { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 6px 16px; padding: 10px 0; font-size: 14px; }
+.prompts-limit + .prompts-limit { border-top: 1px solid var(--cy-line-soft); }
+.prompts-limit .is-reached { color: var(--cy-coral-ink); font-weight: 650; }
+.prompts-limit label { grid-column: 2; display: grid; gap: 4px; color: var(--cy-ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.prompts-limit progress { width: 100%; height: 10px; border: 0; border-radius: 999px; background: var(--cy-panel); box-shadow: var(--cy-inset-sm); overflow: hidden; appearance: none; }
+.prompts-limit progress::-webkit-progress-bar { background: transparent; }
+.prompts-limit progress::-webkit-progress-value { background: var(--cy-blue); border-radius: 999px; }
+.prompts-check { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+.prompts-form > label { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 650; color: var(--cy-ink); }
+.prompts-form textarea { display: block; width: 100%; min-height: 96px; padding: 12px 14px; font: 400 15px/1.5 var(--cy-sans); resize: vertical; }
+.prompt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 12px; }
+.prompt-foot > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.prompt-foot label { display: flex; align-items: center; gap: 9px; color: var(--cy-ink-2); font-size: 14px; }
+.prompt-foot select { min-width: 150px; height: 38px; padding: 0 10px; }
+.prompt-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.prompt-card { padding: 15px 18px; }
+.prompt-card p { display: -webkit-box; margin: 0; color: var(--cy-ink); font-size: 15px; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-space { display: inline-flex; align-items: center; gap: 8px; color: var(--cy-ink-2); font-size: 13.5px; }
+.prompt-space i { width: 12px; height: 12px; border: 1px solid var(--cy-line); border-radius: 50%; }
+.prompts-sent { margin-top: 18px; }
+.prompts-sent summary { margin-bottom: 12px; font-size: 14px; cursor: pointer; }
+.prompts-sent > .button-secondary { margin-top: 14px; }
+.prompts-shared { margin-top: 20px; color: var(--cy-ink-2); font-size: 14px; }

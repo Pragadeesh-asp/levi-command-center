@@ -319,6 +319,117 @@ pub fn validate_browser_path(
     })
 }
 
+/// Registers a browser executable after checking it, refusing one already registered.
+#[tauri::command]
+pub async fn register_browser(
+    app: AppHandle,
+    family: String,
+    executable_path: String,
+    name: String,
+    detection_method: String,
+) -> Result<String, String> {
+    let validated = validate_browser_path(family.clone(), executable_path)?;
+    let method = if ["Windows registry", "standard location", "PATH", "manual"]
+        .contains(&detection_method.as_str())
+    {
+        detection_method
+    } else {
+        "manual".to_owned()
+    };
+    let name = name.trim();
+    let name = if name.is_empty() {
+        browser_name(&family)
+    } else {
+        name
+    };
+    if name.chars().count() > 80 {
+        return Err("Browser names can be at most 80 characters.".into());
+    }
+    let pool = database(&app).await?;
+    let existing: Option<String> =
+        sqlx::query_scalar("SELECT id FROM browsers WHERE lower(executable_path)=lower(?)")
+            .bind(&validated.canonical_path)
+            .fetch_optional(&pool)
+            .await
+            .map_err(db_error)?;
+    if existing.is_some() {
+        return Err(format!(
+            "{name} is already registered. Use Rescan on its card."
+        ));
+    }
+    let id = Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO browsers(id,name,executable_path,family,browser_version,detection_method,availability_status) VALUES(?,?,?,?,?,?,'available')")
+        .bind(&id)
+        .bind(name)
+        .bind(&validated.canonical_path)
+        .bind(&family)
+        .bind(&validated.browser_version)
+        .bind(method)
+        .execute(&pool)
+        .await
+        .map_err(db_error)?;
+    Ok(id)
+}
+
+/// Checks a registered browser's executable again and records whether it is still there.
+#[tauri::command]
+pub async fn recheck_browser(app: AppHandle, browser_id: String) -> Result<(), String> {
+    let pool = database(&app).await?;
+    let (name, family, path): (String, String, String) =
+        sqlx::query_as("SELECT name,family,executable_path FROM browsers WHERE id=?")
+            .bind(&browser_id)
+            .fetch_optional(&pool)
+            .await
+            .map_err(db_error)?
+            .ok_or_else(|| "That browser is no longer registered.".to_string())?;
+    match validate_browser_path(family, path) {
+        Ok(validated) => {
+            sqlx::query("UPDATE browsers SET executable_path=?,browser_version=?,availability_status='available',updated_at=datetime('now') WHERE id=?")
+                .bind(validated.canonical_path)
+                .bind(validated.browser_version)
+                .bind(&browser_id)
+                .execute(&pool)
+                .await
+                .map_err(db_error)?;
+            Ok(())
+        }
+        Err(_) => {
+            sqlx::query("UPDATE browsers SET availability_status='unavailable',updated_at=datetime('now') WHERE id=?")
+                .bind(&browser_id)
+                .execute(&pool)
+                .await
+                .map_err(db_error)?;
+            Err(format!(
+                "{name} could not be found at its registered executable path."
+            ))
+        }
+    }
+}
+
+/// Removes a profile from Command Center. An account can't exist without a
+/// profile, so its linked accounts are archived in the same step. Nothing on disk changes.
+#[tauri::command]
+pub async fn archive_browser_profile(app: AppHandle, profile_id: String) -> Result<u64, String> {
+    let pool = database(&app).await?;
+    let mut tx = pool.begin().await.map_err(db_error)?;
+    let archived = sqlx::query("UPDATE accounts SET archived_at=datetime('now'),updated_at=datetime('now') WHERE browser_profile_id=? AND archived_at IS NULL")
+        .bind(&profile_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?
+        .rows_affected();
+    let profile = sqlx::query("UPDATE browser_profiles SET archived_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND archived_at IS NULL")
+        .bind(&profile_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    if profile.rows_affected() == 0 {
+        return Err("That profile is no longer registered.".into());
+    }
+    tx.commit().await.map_err(db_error)?;
+    Ok(archived)
+}
+
 #[tauri::command]
 pub async fn discover_profiles(
     app: AppHandle,

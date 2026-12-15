@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import type Database from '@tauri-apps/plugin-sql'
 import { AlertTriangle, FolderOpen, Globe2, HardDrive, Play, Plus, RefreshCw, Search, ShieldCheck, Trash2, X } from 'lucide-react'
-import { errorMessage, newId } from '../../lib/database'
+import { errorMessage } from '../../lib/database'
 import { confirmAction } from '../shell/confirm'
 import type { BrowserFamily } from '../accounts/types'
 import type { BrowserCandidate, BrowserRecord, LaunchFeedback, ProfileCandidate } from './types'
@@ -71,11 +71,7 @@ export function BrowserProfilesPage({ db }: Props) {
   async function addDetectedBrowser(candidate: BrowserCandidate) {
     setError(''); setBusy(true)
     try {
-      const existing = await db.select<{ id: string }[]>('SELECT id FROM browsers WHERE lower(executable_path)=lower(?)', [candidate.executablePath])
-      if (existing.length) { setError(`${candidate.name} is already registered. Use Rescan on its card.`); return }
-      const validated = await invoke<{ canonicalPath: string; browserVersion: string | null }>('validate_browser_path', { family: candidate.family, executablePath: candidate.executablePath })
-      const id = newId()
-      await db.execute('INSERT INTO browsers(id,name,executable_path,family,browser_version,detection_method,availability_status) VALUES(?,?,?,?,?,?,?)', [id, candidate.name, validated.canonicalPath, candidate.family, validated.browserVersion, candidate.detectionMethod, 'available'])
+      const id = await invoke<string>('register_browser', { family: candidate.family, executablePath: candidate.executablePath, name: candidate.name, detectionMethod: candidate.detectionMethod })
       for (const profile of candidate.profiles.filter(p => p.availabilityStatus === 'available')) await upsertProfile(id, profile)
       setNotice(`${candidate.name} registered with ${candidate.profiles.length} discovered profile${candidate.profiles.length === 1 ? '' : 's'}.`)
       await reload()
@@ -86,10 +82,7 @@ export function BrowserProfilesPage({ db }: Props) {
   async function saveBrowser(event: FormEvent) {
     event.preventDefault(); setError(''); setBusy(true)
     try {
-      const validated = await invoke<{ canonicalPath: string; browserVersion: string | null }>('validate_browser_path', { family: browserForm.family, executablePath: browserForm.executable_path })
-      const duplicate = await db.select<{ id: string }[]>('SELECT id FROM browsers WHERE lower(executable_path)=lower(?)', [validated.canonicalPath])
-      if (duplicate.length) throw new Error('That executable is already registered.')
-      await db.execute('INSERT INTO browsers(id,name,executable_path,family,browser_version,detection_method,availability_status) VALUES(?,?,?,?,?,?,?)', [newId(), browserForm.name.trim() || familyLabel(browserForm.family), validated.canonicalPath, browserForm.family, validated.browserVersion, 'manual', 'available'])
+      await invoke<string>('register_browser', { family: browserForm.family, executablePath: browserForm.executable_path, name: browserForm.name.trim() || familyLabel(browserForm.family), detectionMethod: 'manual' })
       setBrowserFormOpen(false); setBrowserForm(blankBrowser); setNotice('Browser registered. Rescan it to find profiles.'); await reload()
     } catch (e) { setError(errorMessage(e)) }
     finally { setBusy(false) }
@@ -108,16 +101,10 @@ export function BrowserProfilesPage({ db }: Props) {
   async function rescan(browser: BrowserRecord) {
     setError(''); setBusy(true)
     try {
-      const browserCheck = await invoke<{ canonicalPath: string; browserVersion: string | null }>('validate_browser_path', { family: browser.family, executablePath: browser.executable_path }).catch(() => null)
-      if (!browserCheck) {
-        await db.execute("UPDATE browsers SET availability_status='unavailable',updated_at=datetime('now') WHERE id=?", [browser.id])
-        throw new Error(`${browser.name} could not be found at its registered executable path.`)
-      }
-      await db.execute("UPDATE browsers SET executable_path=?,browser_version=?,availability_status='available',updated_at=datetime('now') WHERE id=?", [browserCheck.canonicalPath, browserCheck.browserVersion, browser.id])
+      await invoke('recheck_browser', { browserId: browser.id })
       const candidates = await invoke<ProfileCandidate[]>('discover_profiles', { browserId: browser.id })
-      const refreshed = await invoke<{ id: string; availabilityStatus: string }[]>('refresh_profile_availability', { browserId: browser.id })
       for (const candidate of candidates) await upsertProfile(browser.id, candidate)
-      for (const row of refreshed) await db.execute('UPDATE browser_profiles SET availability_status=? WHERE id=?', [row.availabilityStatus, row.id])
+      await invoke('refresh_profile_availability', { browserId: browser.id })
       await reload(); setNotice(`${browser.name}: found ${candidates.length} profile${candidates.length === 1 ? '' : 's'}.`)
     } catch (e) { setError(errorMessage(e)); await reload() }
     finally { setBusy(false) }
@@ -162,8 +149,7 @@ export function BrowserProfilesPage({ db }: Props) {
         confirmLabel: linked.length ? `Delete and archive ${linked.length}` : 'Delete profile',
       })
       if (!confirmed) return
-      if (linked.length) await db.execute("UPDATE accounts SET archived_at=datetime('now'),updated_at=datetime('now') WHERE browser_profile_id=? AND archived_at IS NULL", [profile.id])
-      await db.execute("UPDATE browser_profiles SET archived_at=datetime('now'),updated_at=datetime('now') WHERE id=?", [profile.id])
+      await invoke<number>('archive_browser_profile', { profileId: profile.id })
       setNotice(linked.length ? `Profile deleted and ${linked.length} linked account${linked.length === 1 ? '' : 's'} archived. Browser data on disk was left untouched.` : 'Profile deleted. Browser data on disk was left untouched.'); await reload()
     } catch (e) { setError(errorMessage(e)) }
   }

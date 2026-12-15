@@ -56,7 +56,7 @@ button.metric-card.levi-spoke:focus-visible { outline: 2px solid var(--levi-crim
 button.metric-card.levi-spoke .metric-trend { display: inline-flex; align-items: center; gap: 4px; color: var(--levi-text-muted); }
 
 /* ---------- Bottom sheets ---------- */
-.levi-sheet-scrim { position: fixed; inset: 0; z-index: 140; border: 0; padding: 0; background: #000000a6; cursor: default; animation: levi-fade .18s ease; }
+.levi-sheet-scrim { position: fixed; inset: 0; z-index: 140; border: 0; padding: 0; background: color-mix(in srgb, var(--cy-ink) 30%, transparent); cursor: default; animation: levi-fade .18s ease; }
 .levi-sheet { position: fixed; z-index: 141; left: 50%; bottom: 0; width: min(920px, 100vw); transform: translateX(-50%); max-height: calc(100vh - 48px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--levi-surface-1); border: 1px solid var(--levi-border-subtle); border-bottom: 0; border-radius: 14px 14px 0 0; box-shadow: 0 -24px 60px #000000a0; animation: levi-sheet-in .22s cubic-bezier(.2, .75, .25, 1); }
 .levi-sheet.is-dragging { transition: none; }
 .levi-sheet.size-half { height: min(56vh, 620px); }

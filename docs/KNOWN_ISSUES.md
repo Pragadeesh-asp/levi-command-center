@@ -1,12 +1,27 @@
 # Known issues and verification gaps
 
+## Prompts and limits (2026-12-15)
+
+- The wording of Claude's limit notice was tested on a stand-in page, not on a real signed-in account. If Anthropic changes the wording, the limit is not seen; prompts still work.
+- Limits are only known while a claude.ai page is open in LEVI Browser.
+
+## Production pass (2026-12-07)
+
+- **Not code-signed.** Windows SmartScreen will warn on the first run of the installer. Signing needs a certificate, which costs money.
+- **No auto-updater.** The Tauri updater needs a public place to host signed update files. New versions are installed by running a newer installer.
+- **Installed copy.** The app is installed per user in `%LOCALAPPDATA%\LEVI COMMAND CENTER`. The desktop launcher opens it, and falls back to `src-tauri\target\release` if it is missing. Code changes reach the installed copy only by building a new installer (`npx tauri build`) and running it.
+- **Streaming has not been tried against a live provider.** It is covered by fixtures in Rust tests. If a provider sends a stream LEVI cannot read, the reply ends with a clear error and is not resent.
+- **Old browser profiles.** About 25 browser-profile rows from earlier testing are still in the database. They are left alone until the user agrees to clean them up.
+- **Stylesheets are not merged.** About 20 stylesheets still stack. The colour remap made them consistent; merging them is a separate clean-up.
+- Close now hides the window to the tray. Use Quit in the tray menu to stop the app.
+
 ## Week 1 stabilization status (2026-11-22)
 
 - Automatic snapshots now run at startup (before migrations, and daily), and log files exist. Restore is still manual and has no in-app screen; follow the procedure in `DATABASE.md`.
 - If a pre-migration snapshot fails, LEVI stops at startup on purpose, without a dialog. The reason is in the newest file under `%LOCALAPPDATA%\com.local.claude-command-center\logs`.
 - The guard, WAL switch and log files are covered by Rust tests but have not been observed in a native launch yet.
 - The new CI workflow has not run on GitHub because `wip/week1-stabilize` has not been pushed. Windows runners count double against private-repository Actions minutes.
-- Still open from the 2026-11-22 audit: the webview's `sql:allow-execute` permission and direct table writes from `BrowserProfilesPage.tsx`, raw SQL in React screens, auto-assignment polling from a React timer, JARVIS streaming, and the 595 kB main bundle.
+- Closed on 2026-12-07: `sql:allow-execute` and the direct writes from `BrowserProfilesPage.tsx`, auto-assignment polling from a React timer, JARVIS streaming, and the 595 kB main bundle. React screens still read with raw SQL (read-only).
 
 ## Ecosystem bridge v1 and JARVIS tool calling (2026-11-22)
 

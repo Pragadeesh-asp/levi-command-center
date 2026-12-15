@@ -4,7 +4,7 @@
 
 body, .app-shell { background-color: var(--levi-gunmetal); background-image: var(--levi-carbon-weave); }
 .sidebar { background: var(--levi-carbon); border-right: 1px solid var(--levi-border-subtle); }
-.topbar { background: #0E0F10F2; border-bottom: 1px solid var(--levi-border-subtle); }
+.topbar { background: color-mix(in srgb, var(--cy-ink) 30%, transparent); border-bottom: 1px solid var(--levi-border-subtle); }
 
 /* Condensed uppercase headings read like equipment labels. */
 h1, h2, .brand, .nav-caption, .metric-value {

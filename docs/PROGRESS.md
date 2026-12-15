@@ -1,5 +1,24 @@
 # Development progress
 
+## Prompts and limits 0.3.0 (2026-12-15)
+
+- **Prompts page**: prompts that wait for their turn. "Open" fills the prompt in on claude.ai in LEVI Browser, in the chosen Space. Without LEVI Browser it copies the prompt and opens Claude in the default browser. The person always presses Send.
+- **Claude's limits**: shows what LEVI Browser read on claude.ai, with the time a limit ends. AI Workforce fills that time in when an account is marked as limited. A notification says when a limit is over if LEVI Browser is closed.
+- **On its own or together**: Command Center needs no other app. With LEVI Browser installed, both use the same files in `%LOCALAPPDATA%\LEVI\ecosystem`, one at a time (`src-tauri/src/prompts.rs`).
+- A handoff package can be added to the prompts with one click.
+
+## Production pass: v3 design, background jobs, installer (2026-12-07)
+
+- **v3 design applied to the whole app.** Grey neumorphic theme (`src/levi-cyber.css`, `src/features/overview/`). About 376 hard-coded dark-theme colours in 16 older stylesheets were remapped to the light tokens. Every field, button and switch now has a visible edge (`--cy-edge`). Search fields are one aligned 40 px pill. Settings checkboxes look like switches. A contrast audit of all 13 sections finds no text under 7:1 or under 13 px.
+- **Removed placeholders.** Output Vault and Calendar are gone from the sidebar. The Today button works.
+- **Background work in Rust.** Close hides the window to a tray icon; Quit is in the tray menu. Auto-assignment and reminder delivery run in Rust, so they keep running while the window is hidden. A second launch focuses the running copy. "Open at sign-in" uses the autostart plugin.
+- **Repeating reminders.** Every day, every weekday, every week or every month (`recurrence_rule`). Delivering or completing one moves it to the next time; "Stop repeating" ends the series.
+- **JARVIS streams replies.** Requests are sent with `stream: true`; Server-Sent Events from Anthropic and OpenAI-compatible APIs are rebuilt into the normal reply shape, so tool calls, usage and the saved message work as before. Each piece of text is sent to the window as an `ai-stream` event. A provider that ignores `stream` still works (plain JSON is read as before).
+- **Security.** Browser Profiles no longer writes to SQLite from the webview: `register_browser`, `recheck_browser` and `archive_browser_profile` are Rust commands. The `sql:allow-execute` permission is removed; the webview can only read.
+- **Speed.** Every page except Overview loads on first open. Main script 595 kB → 287 kB. Page stylesheets still load up front, in their old order, so the cascade is unchanged.
+- **Version 0.2.0** with an NSIS installer.
+- **Checks passed:** 110 Rust tests, `cargo fmt --check`, `npm run build`, oxlint, 21 vitest tests. Clippy shows 10 older style warnings and none from this work.
+
 ## Ecosystem bridge v1 and JARVIS tool calling (2026-11-22)
 
 Same branch, `wip/week1-stabilize`, commits `504c631` (bridge) and `7b51935` (JARVIS).

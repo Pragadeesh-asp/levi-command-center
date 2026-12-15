@@ -16,12 +16,12 @@ describe('preferences', () => {
   it('saves, reloads and applies the accent and motion setting', () => {
     savePreferences({ ...DEFAULT_PREFERENCES, accent: 'mint', reduceMotion: true, startSection: 'Tasks' })
     expect(loadPreferences(['Overview', 'Tasks'])).toMatchObject({ accent: 'mint', startSection: 'Tasks' })
-    expect(document.documentElement.style.getPropertyValue('--levi-crimson')).toBe('#7FE0C2')
+    expect(document.documentElement.style.getPropertyValue('--levi-crimson')).toBe('#08463F')
     expect(document.documentElement.dataset.reduceMotion).toBe('on')
     applyAppearance(DEFAULT_PREFERENCES)
   })
-  it.each(ACCENTS)('$label is readable on carbon and under its own text', accent => {
-    expect(contrast(accent.base, '#35383E')).toBeGreaterThan(4.5)
-    expect(contrast(accent.onAccent, accent.base)).toBeGreaterThan(4.5)
+  it.each(ACCENTS)('$label is readable on the light surface and under its own text', accent => {
+    expect(contrast(accent.base, '#E2E4E8')).toBeGreaterThan(7)
+    expect(contrast(accent.onAccent, accent.base)).toBeGreaterThan(7)
   })
 })

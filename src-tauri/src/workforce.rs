@@ -108,6 +108,48 @@ pub async fn assign_next_eligible(app: AppHandle) -> Result<Option<QueueAssignme
     assign_next_eligible_transaction(&pool).await
 }
 
+/// Automatic assignment, every 10 seconds while the app runs (also when it is hidden in
+/// the tray). Used to be a React timer, which stopped with the window. Each result is
+/// sent to the window as `queue-assignment` or `queue-error`.
+pub fn spawn_auto_assignment(app: AppHandle) {
+    use tauri::Emitter;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        loop {
+            let outcome = async {
+                let pool = database(&app).await?;
+                let enabled: Option<String> = sqlx::query_scalar(
+                    "SELECT value FROM settings WHERE key='auto_assignment_enabled'",
+                )
+                .fetch_optional(&pool)
+                .await
+                .map_err(db_error)?;
+                if enabled.as_deref() != Some("true") {
+                    return Ok(None);
+                }
+                assign_next_eligible_transaction(&pool).await
+            }
+            .await;
+            match outcome {
+                Ok(Some(result)) => {
+                    log::info!(
+                        "Auto-assigned task {} to account {}",
+                        result.task_id,
+                        result.account_id
+                    );
+                    let _ = app.emit("queue-assignment", &result);
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    log::warn!("Automatic assignment check failed: {error}");
+                    let _ = app.emit("queue-error", &error);
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        }
+    });
+}
+
 #[tauri::command]
 pub async fn release_task_assignment(app: AppHandle, task_id: String) -> Result<(), String> {
     let pool = database(&app).await?;

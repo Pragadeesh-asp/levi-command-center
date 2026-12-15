@@ -251,6 +251,7 @@ pub fn get_launch_at_login() -> Result<bool, String> {
 }
 
 /// Adds or removes this executable from the current user's Run key (no admin rights).
+/// It starts hidden in the tray at sign-in, so reminders run without a window popping up.
 #[tauri::command]
 pub fn set_launch_at_login(enabled: bool) -> Result<bool, String> {
     #[cfg(windows)]
@@ -262,8 +263,11 @@ pub fn set_launch_at_login(enabled: bool) -> Result<bool, String> {
         if enabled {
             let exe = std::env::current_exe()
                 .map_err(|error| format!("Could not find this app's path: {error}"))?;
-            key.set_value(RUN_VALUE, &format!("\"{}\"", exe.display()))
-                .map_err(|error| format!("Could not add Command Center to startup: {error}"))?;
+            key.set_value(
+                RUN_VALUE,
+                &format!("\"{}\" {}", exe.display(), crate::MINIMIZED_ARG),
+            )
+            .map_err(|error| format!("Could not add Command Center to startup: {error}"))?;
         } else {
             match key.delete_value(RUN_VALUE) {
                 Ok(()) => {}

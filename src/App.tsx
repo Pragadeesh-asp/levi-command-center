@@ -1,37 +1,34 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { loadPreferences } from './features/settings/preferences'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { OverviewPage } from './features/overview/OverviewPage'
+// Page styles load up front, in their original order, so the lazily loaded pages
+// never re-order the cascade ahead of the theme sheets below.
+import './features/accounts/accounts.css'
+import './features/browsers/browsers.css'
+import './features/workforce/workforce.css'
+import './features/reminders/reminders.css'
+import './features/workforce/handoff-center.css'
+import './features/intelligence/voice-glow-input.css'
+import './features/intelligence/intelligence.css'
+import './features/insights/insights.css'
+import './features/prompts/prompts.css'
 import type Database from '@tauri-apps/plugin-sql'
-import { Activity, AlertCircle, Archive, ArrowDownRight, ArrowUpRight, Bell, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, Command, FolderKanban, Globe2, History, LayoutDashboard, ListTodo, Menu, MessageSquareText, Plus, Search, Settings, Square, Users, UsersRound, Volume2, Workflow, X, Zap, type LucideIcon } from 'lucide-react'
-import { AccountsPage } from './features/accounts/AccountsPage'
-import { BrowserProfilesPage } from './features/browsers/BrowserProfilesPage'
-import { ProjectsPage } from './features/workforce/ProjectsPage'
-import { TasksPage } from './features/workforce/TasksPage'
-import { WorkforceCenter } from './features/workforce/WorkforceCenter'
-import { RemindersPage } from './features/reminders/RemindersPage'
-import { CheckpointCenter } from './features/workforce/CheckpointCenter'
-import { HandoffCenter } from './features/workforce/HandoffCenter'
-import { IntelligenceCenter } from './features/intelligence/IntelligenceCenter'
+import { Activity, AlertCircle, BarChart3, Bell, Bot, CalendarDays, ChevronLeft, FolderKanban, Globe2, History, LayoutDashboard, ListOrdered, ListTodo, Menu, MessageSquareText, Search, Settings, Square, Users, UsersRound, Volume2, Workflow, X, type LucideIcon } from 'lucide-react'
 import { ThoughtLine, type ThoughtLineStatus } from './features/intelligence/ThoughtLine'
 import { ComposerActionMenu } from './features/intelligence/ComposerActionMenu'
-import { DashboardSearch } from './features/workforce/DashboardSearch'
 import { useReducedMotion } from './lib/useReducedMotion'
 import { PromptBar } from './features/intelligence/PromptBar'
+import { useStreamingReply } from './features/intelligence/useStreamingReply'
 import { AppSwitcher } from './features/ecosystem/AppSwitcher'
 import { usageLabel, type MessageUsage } from './features/intelligence/usage'
-import type { LaunchFeedback } from './features/browsers/types'
 import { errorMessage, getDatabase } from './lib/database'
 import { BottomSheet, type SheetSize } from './features/shell/BottomSheet'
 import { ConfirmHost } from './features/shell/ConfirmHost'
-import { greeting } from './lib/time'
-import { TodayPanel } from './features/ecosystem/TodayPanel'
-import { SeatMeter } from './features/accounts/SeatMeter'
 import { NotificationBell } from './features/shell/NotificationBell'
 import { CommandPalette } from './features/shell/CommandPalette'
 import { navigateWithTransition, useIndicator } from './features/shell/motion'
-import { AnimatedNumber } from './features/shell/AnimatedNumber'
-import { ActivityPage } from './features/insights/ActivityPage'
-import { AnalyticsPage } from './features/insights/AnalyticsPage'
 import './phase2.css'
 import './App.css'
 import './levi-theme.css'
@@ -40,9 +37,23 @@ import './effects.css'
 import './desktop-overhaul.css'
 import './levi-carbon.css'
 import './levi-nav.css'
+import './levi-cyber.css'
 
 const MarkdownMessage = lazy(() => import('./features/intelligence/MarkdownMessage'))
-import { SettingsPage } from './features/settings/SettingsPage'
+// Each page loads the first time it is opened, keeping the start-up bundle small.
+const AccountsPage = lazy(() => import('./features/accounts/AccountsPage').then(module => ({ default: module.AccountsPage })))
+const BrowserProfilesPage = lazy(() => import('./features/browsers/BrowserProfilesPage').then(module => ({ default: module.BrowserProfilesPage })))
+const ProjectsPage = lazy(() => import('./features/workforce/ProjectsPage').then(module => ({ default: module.ProjectsPage })))
+const TasksPage = lazy(() => import('./features/workforce/TasksPage').then(module => ({ default: module.TasksPage })))
+const WorkforceCenter = lazy(() => import('./features/workforce/WorkforceCenter').then(module => ({ default: module.WorkforceCenter })))
+const RemindersPage = lazy(() => import('./features/reminders/RemindersPage').then(module => ({ default: module.RemindersPage })))
+const CheckpointCenter = lazy(() => import('./features/workforce/CheckpointCenter').then(module => ({ default: module.CheckpointCenter })))
+const HandoffCenter = lazy(() => import('./features/workforce/HandoffCenter').then(module => ({ default: module.HandoffCenter })))
+const IntelligenceCenter = lazy(() => import('./features/intelligence/IntelligenceCenter').then(module => ({ default: module.IntelligenceCenter })))
+const PromptsPage = lazy(() => import('./features/prompts/PromptsPage').then(module => ({ default: module.PromptsPage })))
+const ActivityPage = lazy(() => import('./features/insights/ActivityPage').then(module => ({ default: module.ActivityPage })))
+const AnalyticsPage = lazy(() => import('./features/insights/AnalyticsPage').then(module => ({ default: module.AnalyticsPage })))
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then(module => ({ default: module.SettingsPage })))
 type AssistantSlot = 'primary' | 'secondary'
 interface AssistantConfig { slot: AssistantSlot; provider: string; baseUrl: string; model: string; hasApiKey: boolean }
 interface AssistantConversation { id: string; title: string; updatedAt: string }
@@ -54,72 +65,17 @@ const navGroups: { title: string; icon: LucideIcon; items: { label: string; icon
     { label: 'Overview', icon: LayoutDashboard }, { label: 'Projects', icon: FolderKanban }, { label: 'Tasks', icon: ListTodo },
   ] },
   { title: 'AI', icon: Bot, items: [
-    { label: 'AI Command', icon: MessageSquareText }, { label: 'AI Workforce', icon: UsersRound }, { label: 'Checkpoint Center', icon: History },
-    { label: 'Handoff Center', icon: Workflow }, { label: 'Output Vault', icon: Archive },
+    { label: 'AI Command', icon: MessageSquareText }, { label: 'Prompts', icon: ListOrdered }, { label: 'AI Workforce', icon: UsersRound }, { label: 'Checkpoint Center', icon: History },
+    { label: 'Handoff Center', icon: Workflow },
   ] },
   { title: 'ACCOUNTS', icon: Users, items: [{ label: 'Accounts', icon: Users }, { label: 'Browser Profiles', icon: Globe2 }] },
-  { title: 'TIME', icon: CalendarDays, items: [{ label: 'Calendar', icon: CalendarDays }, { label: 'Reminders', icon: Bell }] },
+  { title: 'TIME', icon: CalendarDays, items: [{ label: 'Reminders', icon: Bell }] },
   { title: 'INSIGHT', icon: Activity, items: [
-    { label: 'Activity', icon: Activity }, { label: 'Analytics', icon: Activity }, { label: 'Settings', icon: Settings },
+    { label: 'Activity', icon: Activity }, { label: 'Analytics', icon: BarChart3 }, { label: 'Settings', icon: Settings },
   ] },
 ]
-interface Summary { accounts: number; projects: number; tasks: number; overdue: number }
-interface QuickAccount { id: string; name: string; profile_name: string; browser_name: string }
-interface TaskPreview { id: string; title: string; priority: number; status: string; project_name: string | null; deadline: string | null }
-
-function Overview({ db, onAccounts, query, onQuery, onNavigate }: { db: Database; onAccounts: () => void; query: string; onQuery: (value: string) => void; onNavigate: (section: string, from?: HTMLElement | null) => void }) {
-  const [summary, setSummary] = useState<Summary | null>(null)
-  const [quickAccounts, setQuickAccounts] = useState<QuickAccount[]>([])
-  const [priorityTasks, setPriorityTasks] = useState<TaskPreview[]>([])
-  const [upcomingDeadlines, setUpcomingDeadlines] = useState<TaskPreview[]>([])
-  const [launchError, setLaunchError] = useState('')
-  const [launchNotice, setLaunchNotice] = useState('')
-  const reload = useCallback(async () => {
-    const [accountRows, projectRows, taskRows, overdueRows, recentAccounts, priorityRows, deadlineRows] = await Promise.all([
-      db.select<{ count: number }[]>("SELECT COUNT(*) AS count FROM accounts WHERE archived_at IS NULL"),
-      db.select<{ count: number }[]>("SELECT COUNT(*) AS count FROM projects WHERE archived_at IS NULL AND status='active'"),
-      db.select<{ count: number }[]>("SELECT COUNT(*) AS count FROM tasks WHERE archived_at IS NULL AND status!='completed'"),
-      db.select<{ count: number }[]>("SELECT COUNT(*) AS count FROM tasks WHERE archived_at IS NULL AND status!='completed' AND deadline IS NOT NULL AND date(deadline) < date('now','localtime')"),
-      db.select<QuickAccount[]>(`SELECT a.id,a.name,bp.profile_name,b.name AS browser_name FROM accounts a JOIN browser_profiles bp ON bp.id=a.browser_profile_id JOIN browsers b ON b.id=bp.browser_id WHERE a.archived_at IS NULL ORDER BY COALESCE(a.last_accessed_at,'') DESC,a.priority DESC LIMIT 4`),
-      db.select<TaskPreview[]>(`SELECT t.id,t.title,t.priority,t.status,p.name AS project_name,t.deadline FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.archived_at IS NULL AND t.status!='completed' ORDER BY t.priority DESC,COALESCE(t.deadline,'9999-12-31'),t.created_at LIMIT 4`),
-      db.select<TaskPreview[]>(`SELECT t.id,t.title,t.priority,t.status,p.name AS project_name,t.deadline FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.archived_at IS NULL AND t.status!='completed' AND t.deadline IS NOT NULL AND t.deadline>=date('now','localtime') ORDER BY t.deadline,t.priority DESC LIMIT 4`),
-    ])
-    setSummary({ accounts: accountRows[0]?.count ?? 0, projects: projectRows[0]?.count ?? 0, tasks: taskRows[0]?.count ?? 0, overdue: overdueRows[0]?.count ?? 0 })
-    setQuickAccounts(recentAccounts)
-    setPriorityTasks(priorityRows)
-    setUpcomingDeadlines(deadlineRows)
-  }, [db])
-  // oxlint-disable-next-line react/set-state-in-effect -- Load real SQLite summary data when this view is mounted.
-  useEffect(() => { void reload().catch(e => setLaunchError(errorMessage(e))) }, [reload])
-  const cards = [
-    { label: 'Claude accounts', value: summary?.accounts, detail: 'Registered and available to manage', icon: Users, tone: 'blue', target: 'Accounts' },
-    { label: 'Active projects', value: summary?.projects, detail: 'Projects currently in progress', icon: FolderKanban, tone: 'cyan', target: 'Projects' },
-    { label: 'Open tasks', value: summary?.tasks, detail: 'Tasks not yet completed', icon: ListTodo, tone: 'violet', target: 'Tasks' },
-    { label: 'Overdue', value: summary?.overdue, detail: 'Open tasks past their deadline', icon: AlertCircle, tone: 'amber', target: 'Tasks' },
-  ]
-  async function launch(id: string, name: string) {
-    setLaunchError(''); setLaunchNotice(`Launch requested for ${name}. Executable/profile validation and a process-conflict check are in progress.`)
-    try { const feedback = await invoke<LaunchFeedback>('launch_account', { accountId: id }); setLaunchNotice(feedback.message); await reload() }
-    catch (e) { setLaunchError(errorMessage(e)) }
-  }
-  return <>
-    <div className="content"><div className="page-heading"><div><div className="eyebrow"><span className="live-pulse"/> YOUR OPERATIONS, AT A GLANCE</div><h1>{greeting()}<span className="heading-period">.</span></h1><p className="subtitle">Your Personal AI Operations Headquarters.</p></div><div className="heading-actions"><button className="button-secondary"><CalendarDays size={15}/> Today <ChevronDown size={14}/></button><button className="button-primary" onClick={onAccounts}><Plus size={16}/> Add account</button></div></div>
-      <DashboardSearch db={db} query={query} onQuery={onQuery} onNavigate={onNavigate}/>
-      {launchNotice && <div className="inline-notice">{launchNotice}</div>}{launchError && <div className="inline-error" role="alert">{launchError}</div>}
-      <TodayPanel db={db} onNavigate={onNavigate}/>
-      <SeatMeter db={db} onOpenAccounts={onAccounts}/>
-      <section className="metrics-grid">{cards.map(({label,value,detail,icon:Icon,tone,target})=><button type="button" className="metric-card levi-spoke" key={label} onClick={event => onNavigate(target, event.currentTarget)} title={`Open ${target}`}><div className="metric-top"><span>{label}</span><div className={`metric-icon ${tone}`}><Icon size={16}/></div></div><div className="metric-value">{summary ? <AnimatedNumber value={value}/> : <span className="skeleton metric-skeleton"/>}</div><div className="metric-detail">{detail}</div><div className={`metric-trend ${tone}`}><ArrowDownRight size={13}/>{summary ? `Open ${target}` : 'Loading records…'}<ArrowUpRight size={13}/></div></button>)}</section>
-      <section className="overview-grid"><article className="panel activity-panel"><div className="panel-heading"><div><h2>Account activity</h2><p>Recorded account events from your workspace</p></div><button className="text-button" onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'Activity' }))}>View activity <ArrowUpRight size={14}/></button></div><div className="chart-placeholder"><div className="chart-y"><span>10</span><span>8</span><span>6</span><span>4</span><span>2</span><span>0</span></div><div className="chart-area"><div className="chart-empty"><div className="chart-orb"><Activity size={20}/></div><strong>Activity timeline is coming in a later phase</strong><span>Browser presence alone does not indicate that a Claude account is working.</span></div><div className="chart-x"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div></div></div><div className="chart-legend"><span><i className="legend-dot cyan-dot"/> Working</span><span><i className="legend-dot blue-dot"/> Waiting</span><span><i className="legend-dot grey-dot"/> Idle</span><span className="chart-period">LOCAL HISTORY</span></div></article>
-        <article className="panel quick-panel"><div className="panel-heading"><div><h2>Quick launch</h2><p>Open an account in its assigned profile</p></div><Zap size={16} className="quick-zap"/></div>{quickAccounts.length ? <div className="quick-account-list">{quickAccounts.map(account => <div className="quick-account-row" key={account.id}><div><strong>{account.name}</strong><span>{account.browser_name} · {account.profile_name}</span></div><button className="button-open" onClick={() => void launch(account.id, account.name)}>OPEN</button></div>)}</div> : <div className="quick-empty"><div className="quick-icon"><Users size={19}/></div><strong>No accounts registered</strong><span>Add browser profiles, then assign accounts to them.</span><button className="quick-add" onClick={onAccounts}><Plus size={14}/> Register account</button></div>}<div className="quick-foot"><span>ACCOUNT REGISTRY</span><span>{quickAccounts.length ? `${quickAccounts.length} RECENT` : 'READY WHEN YOU ARE'}</span></div></article></section>
-      <section className="bottom-grid"><article className="panel list-panel overview-list-panel"><div className="panel-heading"><div><h2>Priority tasks</h2><p>Open work ordered by priority and deadline</p></div><button className="text-button" onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'Tasks' }))}>Open queue <ArrowUpRight size={14}/></button></div>{priorityTasks.length ? priorityTasks.map(task => <button className="overview-task-row" key={task.id} onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'Tasks' }))}><span className={`work-status ${task.status}`}>{task.status.replaceAll('_', ' ')}</span><strong>{task.title}</strong><small>P{task.priority}{task.project_name ? ` · ${task.project_name}` : ''}</small></button>) : <div className="list-empty"><div className="empty-check"><Check size={16}/></div><div><strong>No open tasks</strong><span>Create tasks in the Task Queue.</span></div></div>}</article><article className="panel list-panel overview-list-panel"><div className="panel-heading"><div><h2>Upcoming deadlines</h2><p>From active task records</p></div></div>{upcomingDeadlines.length ? upcomingDeadlines.map(task => <button className="overview-task-row" key={task.id} onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'Tasks' }))}><span className="deadline-date">{task.deadline}</span><strong>{task.title}</strong><small>{task.project_name || 'No project'}</small></button>) : <div className="list-empty"><div className="empty-calendar"><CalendarDays size={16}/></div><div><strong>No upcoming deadlines</strong><span>Task deadlines recorded in the database will appear here.</span></div></div>}</article></section>
-      <footer><span><span className="online-dot"/> All data stored locally on this device</span><span>LEVI COMMAND CENTER <i>•</i> BUILT FOR CLARITY <ArrowUpRight size={11}/></span></footer>
-    </div>
-  </>
-}
-
 function App() {
   const [active, setActive] = useState(() => loadPreferences(navGroups.flatMap(group => group.items.filter(item => !item.disabled).map(item => item.label))).startSection)
-  const [query, setQuery] = useState('')
   const [db, setDb] = useState<Database | null>(null)
   const [dbError, setDbError] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(false)
@@ -138,27 +94,17 @@ function App() {
   useEffect(() => { localStorage.setItem('levi.voice.rate', String(speechRate)) }, [speechRate])
   // oxlint-disable-next-line react/set-state-in-effect -- Connect to the persisted SQLite workspace at startup.
   useEffect(() => { void getDatabase().then(setDb).catch(e => setDbError(errorMessage(e))) }, [])
+  // Reminders and auto-assignment now run in the Rust core; pass its events on to the pages that listen.
   useEffect(() => {
-    if (!db) return
-    void invoke('start_reminder_scheduler').catch(error => console.error('Reminder scheduler could not start:', errorMessage(error)))
-    let stopped = false
-    let running = false
-    const tick = async () => {
-      if (running || stopped) return
-      running = true
-      try {
-        const enabled = await invoke<boolean>('get_auto_assignment')
-        if (enabled) {
-          const result = await invoke('assign_next_eligible')
-          if (result) window.dispatchEvent(new CustomEvent('levi:queue-assignment', { detail: result }))
-        }
-      } catch (error) {
-        window.dispatchEvent(new CustomEvent('levi:queue-error', { detail: errorMessage(error) }))
-      } finally { running = false }
-    }
-    const timer = window.setInterval(() => void tick(), 10000)
-    return () => { stopped = true; window.clearInterval(timer) }
-  }, [db])
+    let disposed = false
+    const unlisteners: (() => void)[] = []
+    const relay = (event: string, name: string) => void listen(event, message => window.dispatchEvent(new CustomEvent(name, { detail: message.payload })))
+      .then(stop => { if (disposed) stop(); else unlisteners.push(stop) }).catch(() => undefined)
+    relay('queue-assignment', 'levi:queue-assignment')
+    relay('queue-error', 'levi:queue-error')
+    return () => { disposed = true; unlisteners.forEach(stop => stop()) }
+  }, [])
+  const pinned = useWideWindow()
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -260,25 +206,25 @@ function App() {
   const tabBarRow = useRef<HTMLElement>(null)
   const topIndicator = useIndicator(topTabsRow, active)
   const barIndicator = useIndicator(tabBarRow, groupIndex)
-  return <div className={`app-shell levi-nav-shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
-    {sidebarOpen && <button type="button" className="sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}/>}
-    <aside className="sidebar levi-drawer" aria-label="All sections" aria-hidden={!sidebarOpen} inert={!sidebarOpen}>
-      <div className="levi-drawer-head"><div className="brand"><div className="brand-mark"><Command size={18}/></div><div><strong>LEVI COMMAND CENTER</strong><span>ALL SECTIONS · CTRL+M</span></div></div><button type="button" className="levi-drawer-close" onClick={() => setSidebarOpen(false)} aria-label="Close all sections"><X size={18}/></button></div>
-      <div className="levi-drawer-grid">
-        {navGroups.map((navGroup, index) => <div className="nav-group" key={navGroup.title}><div className="nav-caption">{navGroup.title}<kbd>Alt+{index + 1}</kbd></div><nav>{navGroup.items.map(({label, icon: Icon, disabled}) => <button key={label} disabled={disabled} className={`nav-item ${active === label ? 'selected' : ''} ${disabled ? 'nav-disabled' : ''}`} onClick={() => !disabled && goTo(label)}><Icon size={16}/><span>{label}</span></button>)}</nav></div>)}
-      </div>
-      <div className="build-label"><span className="online-dot"/> LOCAL SYSTEM <span>v0.2.0</span></div>
+  return <div className={`app-shell levi-nav-shell ${pinned ? 'cy-pinned' : sidebarOpen ? 'sidebar-open' : ''}`}>
+    {sidebarOpen && !pinned && <button type="button" className="sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}/>}
+    <aside className={`sidebar levi-drawer ${pinned ? 'cy-side-pinned' : ''}`} aria-label="All sections" aria-hidden={pinned ? undefined : !sidebarOpen} inert={pinned ? undefined : !sidebarOpen}>
+      <div className="cy-brand"><b>levi.</b><span className="cy-mono">COMMAND<br/>CENTER</span>{!pinned && <button type="button" className="levi-drawer-close" onClick={() => setSidebarOpen(false)} aria-label="Close all sections"><X size={18}/></button>}</div>
+      <nav className="cy-groups" aria-label="Sections">
+        {navGroups.map((navGroup, index) => <div className={`cy-group cy-g${index + 1}`} key={navGroup.title}><div className="cy-group-h cy-mono"><i>{String(index + 1).padStart(2, '0')}</i>{navGroup.title}<kbd>Alt+{index + 1}</kbd></div>{navGroup.items.map(({label, icon: Icon}) => <button type="button" key={label} className={`cy-nav ${active === label ? 'is-on' : ''}`} aria-current={active === label ? 'page' : undefined} onClick={() => goTo(label)}><span className="cy-ti"><Icon size={16}/></span>{label}</button>)}</div>)}
+      </nav>
+      <div className="cy-status cy-mono"><span><span className="cy-dot"/>LOCAL · ONLINE</span><span>v0.3.0 · DATA ON THIS PC</span></div>
     </aside>
     <main className="main-area">
       <header className="topbar">
         <button type="button" className="navigation-toggle" aria-label={sidebarOpen ? 'Close all sections' : 'Open all sections'} title="All sections (Ctrl+M)" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(value => !value)}>{sidebarOpen ? <X size={19}/> : <Menu size={19}/>}</button>
         {history.length > 0 && <button type="button" className="levi-back" onClick={back} aria-label={`Back to ${history[history.length - 1]}`} title={`Back to ${history[history.length - 1]} (Alt+Left)`}><ChevronLeft size={18}/></button>}
-        <nav className="breadcrumb levi-crumbs" aria-label="You are here"><button type="button" onClick={() => goTo(group.items[0].label)}><GroupIcon size={14}/>{group.title}</button><span>/</span><strong>{active}</strong></nav>
-        <div className="top-actions"><button type="button" className="searchbox palette-trigger" onClick={() => setPaletteOpen(true)} aria-label="Search or jump (Ctrl+K)"><Search size={15}/><span>Search or jump to…</span><kbd>Ctrl K</kbd></button><AppSwitcher /><NotificationBell db={db} onNavigate={goTo}/><button type="button" className={`levi-jarvis-button ${assistantOpen ? 'is-open' : ''}`} onClick={() => setAssistantOpen(value => !value)} aria-expanded={assistantOpen} aria-controls="global-assistant-panel" title="JARVIS (Alt+Shift+L)"><Bot size={16}/><span>JARVIS</span><kbd>Alt⇧L</kbd></button><div className="avatar">L</div></div>
+        <nav className="breadcrumb levi-crumbs cy-cell cy-mono" aria-label="You are here"><button type="button" onClick={() => goTo(group.items[0].label)}><GroupIcon size={14}/>LEVI / {group.title}</button><span>/</span><strong>{active.toUpperCase()}</strong></nav><TopClock/>
+        <div className="top-actions"><button type="button" className="searchbox palette-trigger" onClick={() => setPaletteOpen(true)} aria-label="Search or jump (Ctrl+K)"><Search size={15}/><span>Search or jump to…</span><kbd>Ctrl K</kbd></button><AppSwitcher /><NotificationBell db={db} onNavigate={goTo}/><button type="button" className={`levi-jarvis-button ${assistantOpen ? 'is-open' : ''}`} onClick={() => setAssistantOpen(value => !value)} aria-expanded={assistantOpen} aria-controls="global-assistant-panel" title="JARVIS (Alt+Shift+L)"><Bot size={16}/><span>JARVIS</span><kbd>Alt⇧L</kbd></button></div>
       </header>
       {group.items.length > 1 && <div ref={topTabsRow} className="levi-toptabs" role="tablist" aria-label={`${group.title} sections`}><span className="tab-indicator" style={topIndicator} aria-hidden="true"/>{group.items.map(({label, icon: Icon, disabled}) => <button key={label} type="button" role="tab" aria-selected={active === label} disabled={disabled} className={active === label ? 'is-on' : ''} onClick={() => goTo(label)}><Icon size={14}/>{label}</button>)}</div>}
       <div className="workspace-scroll" onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={() => { swipe.current = null }} onWheel={wheelSwipe}>
-      {dbError ? <div className="database-error"><AlertCircle size={18}/><div><strong>Local database could not be opened</strong><span>{dbError}</span></div></div> : !db ? <div className="database-loading">Opening local workspace…</div> : active === 'Overview' ? <Overview db={db} onAccounts={() => goTo('Accounts')} query={query} onQuery={setQuery} onNavigate={goTo}/> : active === 'AI Workforce' ? <WorkforceCenter db={db}/> : active === 'Accounts' ? <AccountsPage db={db}/> : active === 'Browser Profiles' ? <BrowserProfilesPage db={db}/> : active === 'Projects' ? <ProjectsPage db={db}/> : active === 'Tasks' ? <TasksPage db={db}/> : active === 'Checkpoint Center' ? <CheckpointCenter db={db}/> : active === 'Handoff Center' ? <HandoffCenter db={db}/> : active === 'AI Command' ? <IntelligenceCenter db={db}/> : active === 'Settings' ? <SettingsPage voiceName={voiceName} speechRate={speechRate} onVoiceChange={setVoiceName} onSpeechRateChange={setSpeechRate} onOpenAiSettings={() => goTo('AI Command')} sections={navGroups.flatMap(group => group.items.filter(item => !item.disabled).map(item => item.label))}/> : active === 'Reminders' ? <RemindersPage db={db}/> : active === 'Activity' ? <ActivityPage db={db}/> : active === 'Analytics' ? <AnalyticsPage db={db}/> : <div className="content"><div className="future-page"><span className="eyebrow">PLANNED CAPABILITY</span><h1>{active}</h1><p>This area is reserved for a later roadmap phase. No simulated data or functionality is shown here.</p></div></div>}
+      {dbError ? <div className="database-error"><AlertCircle size={18}/><div><strong>Local database could not be opened</strong><span>{dbError}</span></div></div> : !db ? <div className="database-loading">Opening local workspace…</div> : <Suspense fallback={<div className="database-loading">Opening {active}…</div>}>{active === 'Overview' ? <OverviewPage db={db} onNavigate={goTo}/> : active === 'AI Workforce' ? <WorkforceCenter db={db}/> : active === 'Accounts' ? <AccountsPage db={db}/> : active === 'Browser Profiles' ? <BrowserProfilesPage db={db}/> : active === 'Projects' ? <ProjectsPage db={db}/> : active === 'Tasks' ? <TasksPage db={db}/> : active === 'Checkpoint Center' ? <CheckpointCenter db={db}/> : active === 'Handoff Center' ? <HandoffCenter db={db}/> : active === 'AI Command' ? <IntelligenceCenter db={db}/> : active === 'Settings' ? <SettingsPage voiceName={voiceName} speechRate={speechRate} onVoiceChange={setVoiceName} onSpeechRateChange={setSpeechRate} onOpenAiSettings={() => goTo('AI Command')} sections={navGroups.flatMap(group => group.items.filter(item => !item.disabled).map(item => item.label))}/> : active === 'Prompts' ? <PromptsPage/> : active === 'Reminders' ? <RemindersPage db={db}/> : active === 'Activity' ? <ActivityPage db={db}/> : active === 'Analytics' ? <AnalyticsPage db={db}/> : <div className="content"><div className="future-page"><span className="eyebrow">PLANNED CAPABILITY</span><h1>{active}</h1><p>This area is reserved for a later roadmap phase. No simulated data or functionality is shown here.</p></div></div>}</Suspense>}
       </div>
       <nav ref={tabBarRow} className="levi-tabbar" aria-label="Groups"><span className="tab-indicator" style={barIndicator} aria-hidden="true"/>{navGroups.map((navGroup, index) => { const Icon = navGroup.icon; return <button key={navGroup.title} type="button" className={index === groupIndex ? 'is-on' : ''} aria-current={index === groupIndex ? 'page' : undefined} onClick={() => goTo(navGroup.items[0].label)} title={`${navGroup.title} (Alt+${index + 1})`}><Icon size={18}/><span>{navGroup.title}</span></button> })}</nav>
     </main>
@@ -287,6 +233,25 @@ function App() {
     {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} db={db} sections={navGroups.flatMap(navGroup => navGroup.items.filter(item => !item.disabled).map(item => ({ label: item.label, group: navGroup.title })))} onNavigate={goTo} onOpenJarvis={() => setAssistantOpen(true)} onToast={setToast}/>}
     {toast && <div className="levi-shell-toast" role="status">{toast}</div>}
   </div>
+}
+
+/** True while the window is wide enough to keep the sidebar pinned open. */
+function useWideWindow() {
+  const query = '(min-width: 1100px)'
+  const [wide, setWide] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const media = window.matchMedia(query)
+    const update = () => setWide(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return wide
+}
+
+function TopClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(timer) }, [])
+  return <time className="cy-cell cy-mono cy-clock" dateTime={now.toISOString()}>{now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
 }
 
 function GlobalAssistant({ activeSection, open, size, onSizeChange, onOpenChange, onOpenFull, voiceName, speechRate }: { activeSection: string; open: boolean; size: SheetSize; onSizeChange: (size: SheetSize) => void; onOpenChange: (open: boolean) => void; onOpenFull: () => void; voiceName: string; speechRate: number }) {
@@ -402,6 +367,7 @@ function GlobalAssistant({ activeSection, open, size, onSizeChange, onOpenChange
     setDraft(prompt)
     requestAnimationFrame(() => document.getElementById('global-assistant-input')?.focus())
   }
+  const streamed = useStreamingReply(busy ? activeRequestId : null)
   const status = busy ? 'Working' : speaking ? 'Speaking with a local Windows voice' : config?.hasApiKey ? `${config.provider} · ${config.model || 'no model selected'}` : 'Set up a provider in AI Command'
   return <BottomSheet open={open} onClose={() => onOpenChange(false)} size={size} onSizeChange={onSizeChange} id="global-assistant-panel" className="jarvis-sheet"
     title={<><Bot size={16}/>JARVIS</>}
@@ -417,6 +383,7 @@ function GlobalAssistant({ activeSection, open, size, onSizeChange, onOpenChange
         {message.role === 'assistant' && message.responseKind === 'live_ai' && <button type="button" className="global-assistant-speak" onClick={() => speak(message)}><Volume2 size={13}/> Read aloud</button>}
       </article>)}
       {busy&&thought?.status==='working'&&<ThoughtLine status={thought.status} startedAt={thought.startedAt} activity={thought.activity} reducedMotion={reducedMotion}/>}
+      {busy&&streamed&&<article className="global-assistant-message assistant streaming-reply"><div className="global-assistant-message-meta"><span>JARVIS</span><small>Writing…</small></div><p className="streaming-reply-text">{streamed}</p></article>}
     </div>
     {(error || notice) && <div className={error ? 'global-assistant-error' : 'global-assistant-notice'} role={error ? 'alert' : 'status'}>{error || notice}</div>}
     {proposals.some(proposal => proposal.status === 'proposed') && <div className="global-assistant-approval"><strong>An action is waiting for your approval</strong><span>Review its exact details in AI Command before anything is created.</span><button type="button" className="button-primary" onClick={onOpenFull}>Review</button></div>}

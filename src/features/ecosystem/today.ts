@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 
 /** A usage-limit notice LEVI Browser saw on claude.ai. A suggestion, never a record. */
-export interface UsageSignal { spaceId: string; spaceName: string; message: string; seenAtUnix: number }
+export interface UsageSignal { spaceId: string; spaceName: string; message: string; seenAtUnix: number; resetAtUnix?: number | null }
 
 export interface LeviOsToday {
   date: string

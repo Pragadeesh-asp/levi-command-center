@@ -10,7 +10,7 @@ body { position: fixed; inset: 0; }
 .workspace-scroll .content { min-height: 100%; }
 .sidebar { position: fixed; z-index: 101; inset: 0 auto 0 0; width: min(288px, calc(100vw - 40px)); height: 100%; max-height: 100dvh; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #69716c transparent; transform: translateX(-105%); transition: transform 220ms cubic-bezier(.2,.75,.25,1); box-shadow: var(--levi-elevation-4); }
 .app-shell.sidebar-open .sidebar { transform: translateX(0); }
-.sidebar-scrim { position: fixed; z-index: 100; inset: 0; border: 0; padding: 0; background: #0b0d0dc2; cursor: default; }
+.sidebar-scrim { position: fixed; z-index: 100; inset: 0; border: 0; padding: 0; background: color-mix(in srgb, var(--cy-ink) 30%, transparent); cursor: default; }
 .navigation-toggle { flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--levi-border-subtle); border-radius: 10px; color: var(--levi-text-primary); background: var(--levi-surface-2); cursor: pointer; }
 .navigation-toggle:hover { color: var(--levi-black); background: var(--levi-navy); border-color: var(--levi-navy); }
 .navigation-toggle:focus-visible { outline: 2px solid var(--levi-navy); outline-offset: 2px; }
@@ -43,7 +43,7 @@ body { position: fixed; inset: 0; }
 .settings-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .settings-palette span { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--levi-text-secondary); font-size: 13.5px; }
 .settings-palette i { flex: 0 0 18px; width: 18px; height: 18px; border: 1px solid #FFFFFF3A; border-radius: 5px; }
-.swatch-gunmetal { background: #202122; }.swatch-lunar { background: #F4F4F0; }.swatch-lime { background: #C7F000; }
+.swatch-gunmetal { background: var(--cy-panel); }.swatch-lunar { background: #F4F4F0; }.swatch-lime { background: #C7F000; }
 .settings-card small { display: block; margin-top: 12px; color: var(--levi-text-muted); line-height: 1.5; }
 .settings-action { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 9px 12px; }
 .settings-control { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; color: var(--levi-text-secondary); font-size: 14px; }

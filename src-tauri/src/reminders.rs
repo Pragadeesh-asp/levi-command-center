@@ -20,6 +20,71 @@ pub struct ReminderInput {
     account_id: Option<String>,
     project_id: Option<String>,
     task_id: Option<String>,
+    /// For kind 'recurring': daily, weekdays, weekly or monthly.
+    #[serde(default)]
+    recurrence_rule: Option<String>,
+}
+
+const RECURRENCE_RULES: [&str; 4] = ["daily", "weekdays", "weekly", "monthly"];
+
+/// One step forward for a repeating reminder. Weekdays are judged in local time,
+/// so a Friday-evening reminder moves to Monday rather than Saturday.
+const NEXT_OCCURRENCE: &str = "SELECT CASE ?2 \
+    WHEN 'daily' THEN datetime(?1,'+1 day') \
+    WHEN 'weekly' THEN datetime(?1,'+7 days') \
+    WHEN 'monthly' THEN datetime(?1,'+1 month') \
+    WHEN 'weekdays' THEN datetime(?1, CASE strftime('%w',?1,'localtime') WHEN '5' THEN '+3 days' WHEN '6' THEN '+2 days' ELSE '+1 day' END) \
+    END";
+
+/// Moves a repeating reminder to its next time after now (skipping any missed ones)
+/// and clears its delivery state, so it is delivered again then. Returns the new time.
+async fn advance_recurring(
+    conn: &mut sqlx::SqliteConnection,
+    id: &str,
+) -> Result<Option<String>, String> {
+    let row: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT due_at,recurrence_rule FROM reminders WHERE id=? AND kind='recurring'",
+    )
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_error)?;
+    let Some((mut due, Some(rule))) = row else {
+        return Ok(None);
+    };
+    if rule != "monthly" {
+        // Jump over whole missed weeks at once; this keeps the weekday and clock time.
+        due = sqlx::query_scalar(
+            "SELECT datetime(?1, '+' || (7 * max(0, CAST((julianday('now') - julianday(?1)) / 7 AS INTEGER))) || ' days')",
+        )
+        .bind(&due)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db_error)?;
+    }
+    for _ in 0..2000 {
+        let next: Option<String> = sqlx::query_scalar(NEXT_OCCURRENCE)
+            .bind(&due)
+            .bind(&rule)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(db_error)?;
+        let Some(next) = next else {
+            return Err("This reminder has an unknown repeat rule.".into());
+        };
+        due = next;
+        let future: i64 = sqlx::query_scalar("SELECT julianday(?) > julianday('now')")
+            .bind(&due)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(db_error)?;
+        if future == 1 {
+            break;
+        }
+    }
+    sqlx::query("UPDATE reminders SET due_at=?,status='pending',snoozed_until=NULL,delivered_at=NULL,delivery_claimed_at=NULL,delivery_retry_at=NULL,last_delivery_error=NULL WHERE id=?")
+        .bind(&due).bind(id).execute(&mut *conn).await.map_err(db_error)?;
+    Ok(Some(due))
 }
 
 #[derive(Debug, sqlx::FromRow)]
@@ -95,6 +160,7 @@ pub async fn create_ai_reminder_in_transaction(
         account_id: None,
         project_id: project_id.clone(),
         task_id: task_id.clone(),
+        recurrence_rule: None,
     };
     save_reminder_in_transaction(tx, &reminder).await?;
     Ok(id)
@@ -139,14 +205,23 @@ pub async fn start_reminder_scheduler(
     app: AppHandle,
     state: State<'_, ReminderSchedulerState>,
 ) -> Result<(), String> {
+    spawn_scheduler(app, &state);
+    Ok(())
+}
+
+/// Starts the 30-second reminder loop once per process. Called at startup from Rust,
+/// so reminders keep firing while the window is hidden in the tray.
+pub fn spawn_scheduler(app: AppHandle, state: &ReminderSchedulerState) {
     if state
         .0
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
     {
-        return Ok(());
+        return;
     }
     tauri::async_runtime::spawn(async move {
+        // Give the SQL plugin time to open and migrate the database first.
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
         loop {
             if let Err(error) = deliver_due_reminders(&app).await {
                 log::error!("Reminder scheduler check failed: {error}");
@@ -154,7 +229,6 @@ pub async fn start_reminder_scheduler(
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
         }
     });
-    Ok(())
 }
 
 async fn save_reminder_transaction(
@@ -177,10 +251,23 @@ async fn save_reminder_in_transaction(
     if reminder.body.chars().count() > 4000 {
         return Err("Reminder details must be 4,000 characters or fewer.".into());
     }
-    if !matches!(reminder.kind.as_str(), "one_time" | "deadline" | "check_in") {
-        return Err(
-            "Choose a supported reminder type. Recurring reminders are not available yet.".into(),
-        );
+    if !matches!(
+        reminder.kind.as_str(),
+        "one_time" | "deadline" | "check_in" | "recurring"
+    ) {
+        return Err("Choose a supported reminder type.".into());
+    }
+    let rule = nonempty(reminder.recurrence_rule.as_deref());
+    match (reminder.kind.as_str(), rule) {
+        ("recurring", Some(rule)) if RECURRENCE_RULES.contains(&rule) => {}
+        ("recurring", _) => {
+            return Err(
+                "Choose how often this reminder repeats: daily, weekdays, weekly or monthly."
+                    .into(),
+            )
+        }
+        (_, Some(_)) => return Err("Only repeating reminders take a repeat rule.".into()),
+        _ => {}
     }
     let valid_due: Option<String> = sqlx::query_scalar("SELECT datetime(?)")
         .bind(reminder.due_at.trim())
@@ -196,9 +283,9 @@ async fn save_reminder_in_transaction(
     if reminder.id.trim().is_empty() {
         return Err("Reminder identifier is required.".into());
     }
-    sqlx::query("INSERT INTO reminders(id,title,body,kind,due_at,account_id,project_id,task_id) VALUES(?,?,?,?,?,?,?,?)")
+    sqlx::query("INSERT INTO reminders(id,title,body,kind,due_at,recurrence_rule,account_id,project_id,task_id) VALUES(?,?,?,?,?,?,?,?,?)")
         .bind(reminder.id.trim()).bind(title).bind(reminder.body.trim()).bind(&reminder.kind)
-        .bind(valid_due).bind(nonempty(reminder.account_id.as_deref()))
+        .bind(valid_due).bind(rule).bind(nonempty(reminder.account_id.as_deref()))
         .bind(nonempty(reminder.project_id.as_deref())).bind(nonempty(reminder.task_id.as_deref()))
         .execute(&mut **tx).await.map_err(db_error)?;
     insert_activity(
@@ -255,6 +342,20 @@ async fn update_reminder_state_transaction(
     let Some((title, account_id, project_id, task_id)) = row else {
         return Err("This reminder is no longer pending.".into());
     };
+    if action == "complete" {
+        if let Some(next) = advance_recurring(&mut tx, reminder_id).await? {
+            insert_activity(
+                &mut tx,
+                "reminder_completed",
+                &format!("Done for now: {title}. Next reminder at {next} UTC"),
+                account_id.as_deref(),
+                project_id.as_deref(),
+                task_id.as_deref(),
+            )
+            .await?;
+            return tx.commit().await.map_err(db_error);
+        }
+    }
     let (sql, detail) = match action {
         "complete" => ("UPDATE reminders SET status='completed',completed_at=datetime('now'),delivery_claimed_at=NULL WHERE id=? AND status IN ('pending','snoozed')", "Completed"),
         "cancel" => ("UPDATE reminders SET status='cancelled',delivery_claimed_at=NULL WHERE id=? AND status IN ('pending','snoozed')", "Cancelled"),
@@ -328,6 +429,13 @@ async fn claim_due_reminders(pool: &SqlitePool) -> Result<Vec<DueReminder>, Stri
 }
 
 async fn mark_delivered(pool: &SqlitePool, id: &str) -> Result<(), String> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_error)?;
+    let claimed: Option<i64> = sqlx::query_scalar("SELECT 1 FROM reminders WHERE id=? AND delivery_claimed_at IS NOT NULL AND status IN ('pending','snoozed')")
+        .bind(id).fetch_optional(&mut *tx).await.map_err(db_error)?;
+    if claimed.is_some() && advance_recurring(&mut tx, id).await?.is_some() {
+        return tx.commit().await.map_err(db_error);
+    }
+    tx.commit().await.map_err(db_error)?;
     sqlx::query("UPDATE reminders SET status='pending',snoozed_until=NULL,delivered_at=datetime('now'),delivery_claimed_at=NULL,delivery_retry_at=NULL,last_delivery_error=NULL WHERE id=? AND delivery_claimed_at IS NOT NULL AND status IN ('pending','snoozed')")
         .bind(id).execute(pool).await.map_err(db_error)?;
     Ok(())
@@ -424,7 +532,99 @@ mod tests {
             account_id: None,
             project_id: None,
             task_id: None,
+            recurrence_rule: None,
         }
+    }
+
+    fn repeating(id: &str, rule: &str, due: &str) -> ReminderInput {
+        ReminderInput {
+            kind: "recurring".into(),
+            recurrence_rule: Some(rule.into()),
+            due_at: due.into(),
+            ..reminder(id)
+        }
+    }
+
+    #[tokio::test]
+    async fn repeating_reminder_moves_to_its_next_time_after_delivery() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = pool(&dir.path().join("repeat.db")).await;
+        save_reminder_transaction(&db, &repeating("d1", "daily", "2020-01-01T10:00:00Z"))
+            .await
+            .unwrap();
+        assert_eq!(claim_due_reminders(&db).await.unwrap().len(), 1);
+        mark_delivered(&db, "d1").await.unwrap();
+        let (due, delivered, status): (String, Option<String>, String) =
+            sqlx::query_as("SELECT due_at,delivered_at,status FROM reminders WHERE id='d1'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        // Missed days are skipped: the next time is in the future, at the same clock time.
+        let future: i64 = sqlx::query_scalar("SELECT julianday(?) > julianday('now')")
+            .bind(&due)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(future, 1);
+        assert!(due.ends_with("10:00:00"), "{due}");
+        assert_eq!(delivered, None);
+        assert_eq!(status, "pending");
+        assert!(claim_due_reminders(&db).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn completing_a_repeating_reminder_keeps_the_series_and_cancel_stops_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = pool(&dir.path().join("repeat-done.db")).await;
+        save_reminder_transaction(&db, &repeating("w1", "weekly", "2030-01-07T09:00:00Z"))
+            .await
+            .unwrap();
+        update_reminder_state_transaction(&db, "w1", "complete", None)
+            .await
+            .unwrap();
+        let (due, status): (String, String) =
+            sqlx::query_as("SELECT due_at,status FROM reminders WHERE id='w1'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert_eq!(due, "2030-01-14 09:00:00");
+        assert_eq!(status, "pending");
+        update_reminder_state_transaction(&db, "w1", "cancel", None)
+            .await
+            .unwrap();
+        let status: String = sqlx::query_scalar("SELECT status FROM reminders WHERE id='w1'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(status, "cancelled");
+    }
+
+    #[tokio::test]
+    async fn repeat_rules_are_validated() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = pool(&dir.path().join("repeat-rules.db")).await;
+        assert!(
+            save_reminder_transaction(&db, &repeating("x1", "hourly", "2030-01-01T09:00:00Z"))
+                .await
+                .is_err()
+        );
+        let mut one = reminder("x2");
+        one.recurrence_rule = Some("daily".into());
+        assert!(save_reminder_transaction(&db, &one).await.is_err());
+        let mut monthly = repeating("x3", "monthly", "2030-01-31T09:00:00Z");
+        monthly.title = "Pay rent".into();
+        save_reminder_transaction(&db, &monthly).await.unwrap();
+        update_reminder_state_transaction(&db, "x3", "complete", None)
+            .await
+            .unwrap();
+        let due: String = sqlx::query_scalar("SELECT due_at FROM reminders WHERE id='x3'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert!(
+            due.starts_with("2030-03-0") || due.starts_with("2030-02-28"),
+            "{due}"
+        );
     }
 
     #[tokio::test]
