@@ -548,3 +548,55 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+
+/// Manual import only. Each browser handoff has a stable ID so a retry cannot duplicate a task.
+#[tauri::command]
+pub async fn import_browser_tasks(app: AppHandle) -> Result<u32, String> {
+    let dir = ecosystem_dir(&app)?.join("task-inbox");
+    if !dir.exists() { return Ok(0); }
+    let pool = database(&app).await?;
+    import_links(&dir, &pool).await
+}
+
+async fn import_links(dir: &Path, pool: &sqlx::SqlitePool) -> Result<u32, String> {
+    let mut count = 0;
+    for row in fs::read_dir(dir).map_err(|e| e.to_string())?.flatten().take(500) {
+        if !row.file_type().is_ok_and(|t|t.is_file()) || row.metadata().map_or(true, |m|m.len()>16384) { continue; }
+        let path = row.path();
+        if path.extension().and_then(|v|v.to_str()) != Some("urltxt") { continue; }
+        let stem = path.file_stem().and_then(|s|s.to_str()).unwrap_or("");
+        let Some((_, suffix)) = stem.split_once('-') else { continue; };
+        let Ok(id) = Uuid::parse_str(suffix) else { continue; };
+        let Ok(raw) = fs::read_to_string(&path) else { continue; };
+        let Ok(link) = Url::parse(&raw) else { continue; };
+        if !matches!(link.scheme(),"https"|"http") || !link.username().is_empty() || link.password().is_some() { continue; }
+        let title = format!("Review {}", link.host_str().unwrap_or("browser link"));
+        let result = sqlx::query("INSERT INTO tasks (id,title,description) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING")
+            .bind(format!("browser-{id}")).bind(title).bind(link.as_str()).execute(pool).await.map_err(|e|e.to_string())?;
+        count += result.rows_affected() as u32;
+        fs::remove_file(path).map_err(|e|e.to_string())?;
+    }
+    Ok(count)
+}
+
+
+#[cfg(test)]
+mod browser_inbox_tests {
+    use super::*;
+    #[tokio::test]
+    async fn imports_only_web_links_and_retries_without_duplicates() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query("CREATE TABLE tasks(id TEXT PRIMARY KEY, title TEXT, description TEXT)").execute(&pool).await.unwrap();
+        let good = dir.path().join(format!("123-{}.urltxt",Uuid::new_v4()));
+        let bad = dir.path().join(format!("123-{}.urltxt",Uuid::new_v4()));
+        fs::write(&bad,"file:///C:/secret").unwrap();
+        for expected in [1,0] {
+            fs::write(&good,"https://example.org/page").unwrap();
+            assert_eq!(import_links(dir.path(), &pool).await.unwrap(), expected);
+            assert!(!good.exists());
+            assert!(bad.exists());
+        }
+    }
+}

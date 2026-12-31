@@ -1,3 +1,4 @@
+import { ProfileCard } from './LocalLogin'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, MicOff, Settings2, ShieldCheck, Volume2 } from 'lucide-react'
 import { EcosystemSettings } from '../ecosystem/EcosystemSettings'
@@ -37,6 +38,7 @@ export function SettingsPage({ voiceName, speechRate, onVoiceChange, onSpeechRat
         <button type="button" className="button-secondary settings-action" onClick={onOpenAiSettings}>Open AI Command <ArrowUpRight size={14}/></button>
       </section>
 
+      <ProfileCard />
       <EcosystemSettings />
 
       <section className="panel settings-card">

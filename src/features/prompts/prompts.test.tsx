@@ -15,6 +15,7 @@ const together: PromptBoard = { ...alone, limits: [{ spaceId: 'alpha', spaceName
   browser: { registered: true, launchable: true, version: '0.3.0', updatedAtUnix: 1, problem: null, spaces: [{ id: 'alpha', name: 'Alpha', avatar: 'A', accent: '#ff0000' }, { id: 'beta', name: 'Beta', avatar: 'B', accent: '#00ff00' }] } }
 let board = alone
 beforeEach(() => {
+  localStorage.clear()
   invoke.mockReset()
   invoke.mockImplementation(async (command: string, args?: { spaceId?: string | null }) => command === 'open_prompt' ? args?.spaceId ? 'levi-browser' : 'default-browser' : board)
 })
@@ -28,7 +29,7 @@ describe('prompts', () => {
     await screen.findByText(/The prompt is copied/)
     expect(write).toHaveBeenCalledWith('First question')
     expect(invoke).toHaveBeenCalledWith('open_prompt', { id: 'aaaaaaaa-1', spaceId: null })
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('combobox',{name:'Space'})).toBeNull()
   })
   it('with LEVI Browser, sends a prompt for any Space to one without a limit', async () => {
     board = together
@@ -39,12 +40,43 @@ describe('prompts', () => {
     await screen.findByText(/fills in the prompt in Beta/)
     expect(invoke).toHaveBeenCalledWith('open_prompt', { id: 'aaaaaaaa-1', spaceId: 'beta' })
   })
+  it('opens Gemini in the selected browser without sending a prompt automatically', async () => {
+    board = together
+    const user = userEvent.setup(), copy = vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue()
+    render(<PromptsPage/>)
+    await user.selectOptions(await screen.findByRole('combobox',{name:'Destination'}),'Gemini')
+    await user.click(screen.getByRole('button',{name:'Open next prompt'}))
+    await screen.findByText(/paste in Gemini/)
+    expect(copy).toHaveBeenCalledWith('First question')
+    expect(invoke).toHaveBeenCalledWith('open_in_levi_browser',{spaceId:'alpha',url:'https://gemini.google.com/app',accountId:null})
+    expect(invoke).not.toHaveBeenCalledWith('open_prompt',expect.anything())
+  })
+  it('keeps provider readings separate and skips a full Space for an unassigned prompt', async () => {
+    board = together
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue()
+    render(<PromptsPage/>)
+    const pick = await screen.findByLabelText('Destination')
+    await user.selectOptions(pick, 'ChatGPT')
+    expect(screen.queryByText('Claude limits')).toBeNull()
+    await user.type(screen.getByLabelText('Tokens used'),'500')
+    await user.type(screen.getByLabelText('Limit (optional)'),'500')
+    await user.click(screen.getByRole('button',{name:'Save reading'}))
+    screen.getByText('500 of 500 tokens')
+    await user.click(screen.getByRole('button',{name:'Open next prompt'}))
+    await waitFor(()=>expect(invoke).toHaveBeenCalledWith('open_in_levi_browser',{spaceId:'beta',url:'https://chatgpt.com/',accountId:null}))
+    await user.selectOptions(pick, 'Grok')
+    expect(screen.queryByText('500 of 500 tokens')).toBeNull()
+    await user.selectOptions(pick, 'ChatGPT')
+    await user.click(screen.getByRole('button',{name:'Clear reading'}))
+    expect(screen.queryByText('500 of 500 tokens')).toBeNull()
+  })
   it('adds and edits for a chosen Space', async () => {
     board = together
     render(<PromptsPage/>)
     const text = await screen.findByPlaceholderText('Write a prompt for later')
     fireEvent.change(text, { target: { value: 'Later' } })
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'beta')
+    await userEvent.selectOptions(screen.getByRole('combobox',{name:'Space'}), 'beta')
     await userEvent.click(screen.getByRole('button', { name: 'Add to list' }))
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('change_prompts', { input: { action: 'add', text: 'Later', spaceId: 'beta' } }))
     await userEvent.click(screen.getByRole('button', { name: 'Edit: First question' }))

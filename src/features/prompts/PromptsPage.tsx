@@ -1,9 +1,17 @@
+import { invoke } from '@tauri-apps/api/core'
+import { atLimit } from './websiteReadings'
+import { WebsiteUsage } from './WebsiteUsage'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Check, ExternalLink, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { errorMessage } from '../../lib/database'
 import { openInSpace, openLeviBrowser } from '../ecosystem/ecosystem'
 import { changePrompts, clock, getPrompts, openPrompt, timeLeft, type Prompt, type PromptBoard } from './prompts'
 
+const destinations: Record<string,string> = {
+  Claude:'https://claude.ai/new', ChatGPT:'https://chatgpt.com/', Gemini:'https://gemini.google.com/app',
+  Copilot:'https://copilot.microsoft.com/', Perplexity:'https://www.perplexity.ai/', Grok:'https://grok.com/',
+  DeepSeek:'https://chat.deepseek.com/', Mistral:'https://chat.mistral.ai/'
+}
 const USAGE_PAGE = 'https://claude.ai/settings/usage'
 
 /**
@@ -11,6 +19,7 @@ const USAGE_PAGE = 'https://claude.ai/settings/usage'
  * the default browser. The person always presses Send.
  */
 export function PromptsPage() {
+  const [provider,setProvider] = useState('Claude')
   const [board, setBoard] = useState<PromptBoard | null>(null)
   const [text, setText] = useState('')
   const [space, setSpace] = useState('')
@@ -52,6 +61,18 @@ export function PromptsPage() {
     return (own ?? spaces.find(item => !limits.some(limit => limit.spaceId === item.id)) ?? spaces[0]).id
   }
   const openOne = (prompt: Prompt) => run(async () => {
+    if(provider!=='Claude'){
+      const location = prompt.spaceId ? spaces.find(s=>s.id===prompt.spaceId) : spaces.find(s=>!atLimit(provider,s.id))
+      if(prompt.spaceId && !location) throw Error('Choose an available Space first.')
+      if((!location && spaces.length) || atLimit(provider,location?.id ?? '')) {
+        throw Error('Your saved ' + provider + ' limit is reached. Check the reading or choose another Space.')
+      }
+      await navigator.clipboard.writeText(prompt.text)
+      if(location) await openInSpace(location.id,destinations[provider])
+      else await invoke('open_provider',{provider})
+      setNotice('Copied to clipboard. Review and paste in ' + provider + ', then press Send.')
+      return changePrompts({action:'state',id:prompt.id,state:'opened'})
+    }
     const where = target(prompt)
     if (!where) await navigator.clipboard.writeText(prompt.text)
     const opened = await openPrompt(prompt.id, where)
@@ -85,10 +106,17 @@ export function PromptsPage() {
   }
 
   return <div className="feature-page prompts-page">
-    <div className="feature-header"><div><h1>Prompts</h1><p>Keep prompts for later and open them one by one. You read each prompt in Claude and press Send yourself.</p></div>
+    <div className="feature-header"><div><h1>Prompts</h1><p>Choose a destination. You review each prompt and press Send yourself.</p></div>
+      <label className="settings-control" htmlFor="prompt-destination">Destination
+        <select id="prompt-destination" aria-label="Destination" value={provider} onChange={event=>{setProvider(event.target.value); setNotice(''); setError('')}}>
+          {Object.keys(destinations).map(name=><option key={name}>{name}</option>)}
+        </select>
+        {provider!=='Claude' && <small>Open copies the prompt to your clipboard. Paste it in the selected chat.</small>}
+      </label>
       {next && <button type="button" className="button-primary" onClick={() => void openOne(next)}><ExternalLink size={15}/> Open next prompt</button>}</div>
     {(error || board.problem) && <div className="inline-error" role="alert">{error || board.problem}</div>}{notice && <div className="inline-notice" role="status">{notice}</div>}
 
+    {provider !== 'Claude' ? <WebsiteUsage key={provider} provider={provider} spaces={spaces}/> :
     <section className="panel prompts-limits" aria-label="Claude limits">
       <h2>Claude limits</h2>
       {browser.launchable ? <>
@@ -102,7 +130,7 @@ export function PromptsPage() {
         <div className="prompts-check">{spaces.map(item => <button type="button" className="button-secondary" key={item.id} onClick={() => void run(async () => { await openInSpace(item.id, USAGE_PAGE); setNotice(`LEVI Browser opens Claude’s usage page in ${item.name}.`) })}>Check {item.name}</button>)}</div>
       </> : <><p>Prompts work without LEVI Browser: LEVI copies the prompt and opens Claude in your default browser. LEVI Browser can also fill it in and show when a limit ends.</p>
         {browser.problem && <p>{browser.problem}</p>}</>}
-    </section>
+    </section>}
 
     <form className="panel prompts-form" onSubmit={event => void submit(event)}>
       <label htmlFor="prompt-text">{editing ? 'Edit prompt' : 'New prompt'}</label>
@@ -115,7 +143,7 @@ export function PromptsPage() {
     </form>
 
     {open.length ? <ol className="prompt-list">{open.map((prompt, at) => row(prompt, at, open.length))}</ol>
-      : <div className="empty-feature"><strong>No prompts are waiting</strong><p>Write the next thing you want to ask Claude. It stays here until you open it.</p></div>}
+      : <div className="empty-feature"><strong>No prompts are waiting</strong><p>Write the next thing you want to ask {provider}. It stays here until you open it.</p></div>}
     {sent.length > 0 && <details className="prompts-sent"><summary>Sent: {sent.length}</summary><ol className="prompt-list">{sent.map(prompt => row(prompt, 0, 1))}</ol>
       <button type="button" className="button-secondary" onClick={() => void run(() => changePrompts({ action: 'clear-sent' }))}>Clear sent prompts</button></details>}
     {browser.launchable && <p className="prompts-shared">LEVI Browser shows this same list under Tools. <button type="button" className="text-button" onClick={() => void run(async () => { await openLeviBrowser() })}>Open LEVI Browser</button></p>}

@@ -52,3 +52,4 @@ secrets.json
 *.njsproj
 *.sln
 *.sw?
+/dist-remote/

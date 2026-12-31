@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Network } from 'lucide-react'
-import { errorMessage } from '../../lib/database'
+import { invoke } from '@tauri-apps/api/core'
+import { getDatabase, errorMessage } from '../../lib/database'
 import { getEcosystem, openLeviOs, saveLeviOs, type EcosystemStatus } from './ecosystem'
 import './ecosystem.css'
 
@@ -27,6 +28,22 @@ export function EcosystemSettings() {
     try { const result = await openLeviOs(status); setMessage(`Asked LEVI Browser to open ${result.host} in ${result.spaceName}.`) } catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
   }
 
+  const [usage, setUsage] = useState<{provider:string,model:string,tokens:number|null,reported:number,calls:number}[]>([])
+  async function refreshUsage() {
+    try {
+      const db = await getDatabase()
+      setUsage(await db.select(`SELECT coalesce(m.provider,'Unknown') provider, coalesce(m.model,'Unknown') model,
+        sum(r.total_tokens) tokens,count(r.total_tokens) reported,count(*) calls
+        FROM ai_requests r JOIN ai_messages m ON m.id=r.assistant_message_id
+        WHERE r.status='completed' GROUP BY m.provider,m.model ORDER BY tokens DESC`))
+      setMessage('AI Command usage refreshed. Unreported usage is excluded.')
+    } catch (cause) { setError(errorMessage(cause)) }
+  }
+  async function importTasks() {
+    setBusy(true)
+    try { const n = await invoke<number>('import_browser_tasks'); setMessage(n ? 'Added ' + n + ' browser links to the backlog.' : 'No new links waiting.') }
+    catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
+  }
   const browser = status?.browser
   const dirty = Boolean(status) && (url !== (status?.leviOsUrl ?? '') || space !== (status?.leviOsSpace ?? ''))
 
@@ -54,6 +71,11 @@ export function EcosystemSettings() {
       </div>
     </form>
     <small>Use https, or http://localhost while developing. LEVI Leveling keeps its own sign-in inside that Space.</small>
+    <div className="ecosystem-actions">
+      <button className="button-secondary" disabled={busy} onClick={importTasks}>Import browser tasks</button>
+      <button className="button-secondary" onClick={refreshUsage}>AI usage by provider</button>
+    </div>
+    {usage.map(row => <small key={row.provider + ':' + row.model}>{row.provider} · {row.model} · {row.tokens?.toLocaleString() ?? 'Unknown'} tokens · {row.reported}/{row.calls} calls reported</small>)}
     {message && <small role="status">{message}</small>}
     {error && <div className="inline-error" role="alert">{error}</div>}
   </section>

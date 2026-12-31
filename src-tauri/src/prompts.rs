@@ -390,23 +390,40 @@ pub async fn open_prompt(
 }
 
 /// Only ever this one address.
-fn open_new_chat() -> Result<(), String> {
+fn open_new_chat() -> Result<(), String> { open_chat(NEW_CHAT) }
+
+#[tauri::command]
+pub fn open_provider(provider: String) -> Result<(), String> {
+    let url = match provider.as_str() {
+        "ChatGPT" => "https://chatgpt.com/",
+        "Gemini" => "https://gemini.google.com/app",
+        "Copilot" => "https://copilot.microsoft.com/",
+        "Perplexity" => "https://www.perplexity.ai/",
+        "Grok" => "https://grok.com/",
+        "DeepSeek" => "https://chat.deepseek.com/",
+        "Mistral" => "https://chat.mistral.ai/",
+        _ => return Err("Unsupported provider".into()),
+    };
+    open_chat(url)
+}
+
+fn open_chat(url: &'static str) -> Result<(), String> {
     #[cfg(windows)]
     let mut command = {
         let mut command = Command::new("rundll32.exe");
-        command.args(["url.dll,FileProtocolHandler", NEW_CHAT]);
+        command.args(["url.dll,FileProtocolHandler", url]);
         command
     };
     #[cfg(target_os = "macos")]
     let mut command = {
         let mut command = Command::new("open");
-        command.arg(NEW_CHAT);
+        command.arg(url);
         command
     };
     #[cfg(not(any(windows, target_os = "macos")))]
     let mut command = {
         let mut command = Command::new("xdg-open");
-        command.arg(NEW_CHAT);
+        command.arg(url);
         command
     };
     command
