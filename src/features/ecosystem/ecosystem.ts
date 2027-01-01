@@ -12,7 +12,7 @@ export interface BrowserStatus {
   problem: string | null
 }
 
-export interface EcosystemStatus { browser: BrowserStatus; leviOsUrl: string | null; leviOsSpace: string | null }
+export interface EcosystemStatus { vaultInstalled?: boolean;  browser: BrowserStatus; leviOsUrl: string | null; leviOsSpace: string | null }
 export interface OpenInSpaceResult { processId: number; spaceName: string; host: string }
 
 export const getEcosystem = () => invoke<EcosystemStatus>('get_ecosystem')
@@ -23,6 +23,7 @@ export const saveLeviOs = (url: string, spaceId: string) =>
 export const openInSpace = (spaceId: string, url: string, accountId?: string) =>
   invoke<OpenInSpaceResult>('open_in_levi_browser', { spaceId, url, accountId: accountId ?? null })
 
+export const openVault = () => invoke<number>('open_levi_vault')
 export const openLeviBrowser = () => invoke<number>('open_levi_browser')
 
 /** Opens LEVI Leveling in the Space chosen in Settings. */

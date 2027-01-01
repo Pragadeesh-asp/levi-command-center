@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Network } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { getDatabase, errorMessage } from '../../lib/database'
-import { getEcosystem, openLeviOs, saveLeviOs, type EcosystemStatus } from './ecosystem'
+import { getEcosystem, openLeviOs, openLeviBrowser, openVault, saveLeviOs, type EcosystemStatus } from './ecosystem'
 import './ecosystem.css'
 
 /** Settings card that connects Command Center with LEVI Browser and LEVI Leveling. */
@@ -28,6 +28,17 @@ export function EcosystemSettings() {
     try { const result = await openLeviOs(status); setMessage(`Asked LEVI Browser to open ${result.host} in ${result.spaceName}.`) } catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
   }
 
+  const [vaultLink,setVaultLink] = useState('')
+  async function sendLink(event: FormEvent) {
+    event.preventDefault()
+    setError(''); setBusy(true)
+    try {
+      await invoke('send_to_vault', {url:vaultLink})
+      setVaultLink('')
+      setMessage('Queued for review in Vault → Capture → Browser inbox.')
+    } catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
+  }
+
   const [usage, setUsage] = useState<{provider:string,model:string,tokens:number|null,reported:number,calls:number}[]>([])
   async function refreshUsage() {
     try {
@@ -48,13 +59,24 @@ export function EcosystemSettings() {
   const dirty = Boolean(status) && (url !== (status?.leviOsUrl ?? '') || space !== (status?.leviOsSpace ?? ''))
 
   return <section className="panel settings-card ecosystem-card">
-    <div className="settings-card-title"><span className="settings-icon"><Network size={17}/></span><div><h2>LEVI ecosystem</h2><p>Connect Command Center with LEVI Browser and LEVI Leveling.</p></div></div>
+    <div className="settings-card-title"><span className="settings-icon"><Network size={17}/></span><div><h2>LEVI ecosystem</h2><p>Connect Command Center with LEVI Browser, Vault and Leveling.</p></div></div>
     <div className="ecosystem-browser" aria-live="polite">
       <strong>LEVI Browser</strong>
       {!browser ? <span>Checking…</span> : browser.launchable
-        ? <span>Version {browser.version} · {browser.spaces.length} Space{browser.spaces.length === 1 ? '' : 's'}</span>
+        ? <span>{browser.version || 'Installed'} · {browser.spaces.length} Space{browser.spaces.length === 1 ? '' : 's'}</span>
         : <span className="ecosystem-problem">{browser.problem}</span>}
     </div>
+    <div className="ecosystem-actions">
+      <button type="button" className="button-secondary" disabled={!browser?.launchable} onClick={()=>void openLeviBrowser().catch(e=>setError(errorMessage(e)))}>Open LEVI Browser</button>
+      <button type="button" className="button-secondary" disabled={!status?.vaultInstalled} onClick={()=>void openVault().catch(e=>setError(errorMessage(e)))}>Open LEVI Vault</button>
+    </div>
+    <form className="ecosystem-form" onSubmit={sendLink}>
+      <label className="settings-control">Send a link to LEVI Vault
+        <input type="url" placeholder="https://example.org/" required maxLength={2048} value={vaultLink} onChange={e=>setVaultLink(e.target.value)}/>
+      </label>
+      <button className="button-secondary" disabled={busy || !vaultLink.trim()}>Add to Vault inbox</button>
+      <small>The full URL, including query parameters, is stored locally until reviewed.</small>
+    </form>
     <form className="ecosystem-form" onSubmit={event => void save(event)}>
       <label className="settings-control" htmlFor="levi-os-url">LEVI Leveling address
         <input id="levi-os-url" type="url" inputMode="url" placeholder="https://your-levi-os.example.app" value={url} onChange={event => setUrl(event.target.value)} disabled={busy}/>

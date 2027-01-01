@@ -210,7 +210,7 @@ impl Usage {
             completion
                 .prompt_tokens
                 .zip(completion.completion_tokens)
-                .map(|(prompt, output)| prompt + output)
+                .and_then(|(prompt, output)| prompt.checked_add(output))
         });
         Self {
             prompt_tokens: completion.prompt_tokens,
@@ -1863,6 +1863,23 @@ async fn send_provider_request(
     let mut body = provider_request_body(config, messages, system, mode);
     if on_delta.is_some() {
         body["stream"] = Value::Bool(true);
+        // Only request this option on known compatible APIs. Never replay a billed request.
+        if !anthropic
+            && matches!(
+                url::Url::parse(&url)
+                    .ok()
+                    .and_then(|u| u.host_str().map(str::to_owned))
+                    .as_deref(),
+                Some(
+                    "api.openai.com"
+                        | "api.deepseek.com"
+                        | "api.x.ai"
+                        | "generativelanguage.googleapis.com"
+                )
+            )
+        {
+            body["stream_options"] = json!({"include_usage":true});
+        }
     }
     let request = client.post(url).json(&body);
     let request = if anthropic {
@@ -1983,8 +2000,9 @@ impl StreamAccumulator {
             let index = event.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
             match event.get("type").and_then(Value::as_str) {
                 Some("message_start") => {
-                    if let Some(tokens) = event.pointer("/message/usage/input_tokens") {
-                        self.usage.insert("input_tokens".into(), tokens.clone());
+                    if let Some(usage) = event.pointer("/message/usage").and_then(Value::as_object)
+                    {
+                        self.usage.extend(usage.clone());
                     }
                 }
                 Some("content_block_start") => {
@@ -2017,15 +2035,15 @@ impl StreamAccumulator {
                     {
                         self.finish_reason = Some(reason.to_owned());
                     }
-                    if let Some(tokens) = event.pointer("/usage/output_tokens") {
-                        self.usage.insert("output_tokens".into(), tokens.clone());
+                    if let Some(usage) = event.get("usage").and_then(Value::as_object) {
+                        self.usage.extend(usage.clone());
                     }
                 }
                 _ => {}
             }
         } else {
             if let Some(usage) = event.get("usage").and_then(Value::as_object) {
-                self.usage = usage.clone();
+                self.usage.extend(usage.clone());
             }
             if let Some(choice) = event.pointer("/choices/0") {
                 if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str) {
@@ -2245,9 +2263,20 @@ fn parse_response(provider: &str, value: &Value) -> Result<ProviderCompletion, S
                     .get("stop_reason")
                     .and_then(Value::as_str)
                     .map(str::to_owned),
-                usage
-                    .and_then(|v| v.get("input_tokens"))
-                    .and_then(Value::as_u64),
+                usage.and_then(|v| {
+                    v.get("input_tokens")?
+                        .as_u64()?
+                        .checked_add(
+                            v.get("cache_creation_input_tokens")
+                                .and_then(Value::as_u64)
+                                .unwrap_or_default(),
+                        )?
+                        .checked_add(
+                            v.get("cache_read_input_tokens")
+                                .and_then(Value::as_u64)
+                                .unwrap_or_default(),
+                        )
+                }),
                 usage
                     .and_then(|v| v.get("output_tokens"))
                     .and_then(Value::as_u64),
@@ -2292,13 +2321,28 @@ fn parse_response(provider: &str, value: &Value) -> Result<ProviderCompletion, S
                     .map(str::to_owned),
                 usage
                     .and_then(|v| v.get("prompt_tokens"))
-                    .and_then(Value::as_u64),
+                    .and_then(Value::as_u64)
+                    .or_else(|| {
+                        value
+                            .pointer("/usageMetadata/promptTokenCount")
+                            .and_then(Value::as_u64)
+                    }),
                 usage
                     .and_then(|v| v.get("completion_tokens"))
-                    .and_then(Value::as_u64),
+                    .and_then(Value::as_u64)
+                    .or_else(|| {
+                        value
+                            .pointer("/usageMetadata/candidatesTokenCount")
+                            .and_then(Value::as_u64)
+                    }),
                 usage
                     .and_then(|v| v.get("total_tokens"))
-                    .and_then(Value::as_u64),
+                    .and_then(Value::as_u64)
+                    .or_else(|| {
+                        value
+                            .pointer("/usageMetadata/totalTokenCount")
+                            .and_then(Value::as_u64)
+                    }),
                 tool_calls,
             )
         };
@@ -2792,6 +2836,10 @@ mod tests {
         assert_eq!(anthropic.prompt_tokens, Some(4));
         assert_eq!(anthropic.completion_tokens, Some(3));
         assert_eq!(anthropic.total_tokens, None);
+        let cached = parse_response("anthropic", &json!({"content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":5,"cache_read_input_tokens":7,"cache_creation_input_tokens":2,"output_tokens":4}})).unwrap();
+        assert_eq!(cached.prompt_tokens, Some(14));
+        let meta = parse_response("openai_compatible",&json!({"choices":[{"message":{"content":"ok"}}],"usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":3,"totalTokenCount":9}})).unwrap();
+        assert_eq!(meta.total_tokens, Some(9));
 
         assert!(
             parse_response("openai_compatible", &json!({"choices":[]})).is_err(),

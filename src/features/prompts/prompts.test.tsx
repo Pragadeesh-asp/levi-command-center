@@ -17,10 +17,20 @@ let board = alone
 beforeEach(() => {
   localStorage.clear()
   invoke.mockReset()
-  invoke.mockImplementation(async (command: string, args?: { spaceId?: string | null }) => command === 'open_prompt' ? args?.spaceId ? 'levi-browser' : 'default-browser' : board)
+  invoke.mockImplementation(async (command: string, args?: { spaceId?: string | null }) => command === 'ai_website_counts' ? [{provider:'ChatGPT',spaceId:'beta',day:'2026-12-31',input:11,output:16,turns:1}] : command === 'open_prompt' ? args?.spaceId ? 'levi-browser' : 'default-browser' : board)
 })
 
 describe('prompts', () => {
+  it('separates automatic site counts by provider and Space', async () => {
+    board=together
+    render(<PromptsPage/>)
+    const user=userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Destination'),'ChatGPT')
+    await user.click(screen.getByText('Show last 30 days'))
+    await screen.findByText('Beta · ≈ 27 tokens')
+    await user.selectOptions(screen.getByLabelText('Destination'),'Claude')
+    expect(screen.queryByText('Beta · ≈ 27 tokens')).toBeNull()
+  })
   it('works without LEVI Browser: copies the prompt and opens Claude', async () => {
     board = alone
     const user = userEvent.setup(), write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()

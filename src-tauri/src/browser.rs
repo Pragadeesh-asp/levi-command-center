@@ -68,7 +68,7 @@ pub async fn save_account(
         .map(str::trim)
         .filter(|v| !v.is_empty());
     if let Some(value) = conversation_url {
-        validate_claude_url(value)?;
+        validate_chat_url(value)?;
     }
 
     let pool = database(&app).await?;
@@ -688,8 +688,9 @@ pub async fn launch_account(app: AppHandle, account_id: String) -> Result<Launch
         .as_deref()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("https://claude.ai/");
-    validate_claude_url(url)?;
-    let spec = make_launch_spec(
+    validate_chat_url(url)?;
+    let spec = registered_launch(
+        &app,
         &record.browser_family,
         &record.executable_path,
         &record.profile_path,
@@ -724,7 +725,15 @@ pub async fn test_profile_launch(
                 .into(),
         );
     }
-    let spec = make_launch_spec(&row.0, &row.1, &row.5, row.3.as_deref(), &row.4, &test_url)?;
+    let spec = registered_launch(
+        &app,
+        &row.0,
+        &row.1,
+        &row.5,
+        row.3.as_deref(),
+        &row.4,
+        &test_url,
+    )?;
     let process_id = spec.spawn().map_err(|error| spec.spawn_error(error))?;
     let mut feedback = spec.feedback(process_id);
     if let Err(error) = sqlx::query("UPDATE browser_profiles SET last_accessed_at=datetime('now'),availability_status='available',updated_at=datetime('now') WHERE id=?")
@@ -753,7 +762,9 @@ impl LaunchSpec {
     }
 
     fn feedback(&self, process_id: u32) -> LaunchFeedback {
-        let profile_conflict_check = if self.reused_existing_session {
+        let profile_conflict_check = if self.profile_path.starts_with("levi://space/") {
+            "Space validated. LEVI Browser handles its own locks and existing windows.".to_owned()
+        } else if self.reused_existing_session {
             "An exact Chromium profile match was found; the request uses that same browser session."
                 .to_owned()
         } else {
@@ -781,6 +792,37 @@ impl LaunchSpec {
             ),
         }
     }
+}
+
+fn registered_launch(
+    app: &AppHandle,
+    family: &str,
+    executable: &str,
+    path: &str,
+    data: Option<&str>,
+    name: &str,
+    url: &str,
+) -> Result<LaunchSpec, String> {
+    if family != "other" {
+        return make_launch_spec(family, executable, path, data, name, url);
+    }
+    let id = path
+        .strip_prefix("levi://space/")
+        .ok_or("Unknown browser profile")?;
+    if url == "about:blank" {
+        return Err("Select the example.com test for a LEVI Space.".into());
+    }
+    let url = validate_profile_launch_url(url)?;
+    let (executable, space) =
+        crate::ecosystem::browser_for_space(&crate::ecosystem::ecosystem_dir(app)?, id)?;
+    Ok(LaunchSpec {
+        executable,
+        args: vec!["--space".into(), space.id, "--open".into(), url.clone()],
+        profile_name: space.name,
+        profile_path: path.into(),
+        requested_url: url,
+        reused_existing_session: false,
+    })
 }
 
 fn make_launch_spec(
@@ -845,15 +887,29 @@ fn make_launch_spec(
     })
 }
 
-fn validate_claude_url(value: &str) -> Result<String, String> {
+fn validate_chat_url(value: &str) -> Result<String, String> {
     let url = Url::parse(value.trim())
-        .map_err(|_| "Enter a valid HTTPS Claude conversation URL.".to_string())?;
+        .map_err(|_| "Enter a valid HTTPS AI conversation URL.".to_string())?;
     if url.scheme() != "https"
-        || url.host_str() != Some("claude.ai")
+        || url.port().is_some()
+        || !matches!(
+            url.host_str(),
+            Some(
+                "claude.ai"
+                    | "chatgpt.com"
+                    | "gemini.google.com"
+                    | "copilot.microsoft.com"
+                    | "www.perplexity.ai"
+                    | "perplexity.ai"
+                    | "grok.com"
+                    | "chat.deepseek.com"
+                    | "chat.mistral.ai"
+            )
+        )
         || !url.username().is_empty()
         || url.password().is_some()
     {
-        return Err("For safety, account URLs must use https://claude.ai/ and cannot contain embedded credentials.".into());
+        return Err("Use a supported HTTPS AI chat address without embedded credentials.".into());
     }
     Ok(url.to_string())
 }
@@ -861,7 +917,7 @@ fn validate_claude_url(value: &str) -> Result<String, String> {
 fn validate_profile_launch_url(value: &str) -> Result<String, String> {
     match value {
         "about:blank" | "https://example.com/" => Ok(value.to_owned()),
-        _ => validate_claude_url(value),
+        _ => validate_chat_url(value),
     }
 }
 
@@ -1171,6 +1227,7 @@ fn db_error(error: impl std::fmt::Display) -> String {
 
 fn browser_name(family: &str) -> &'static str {
     match family {
+        "other" => "LEVI Browser",
         "chrome" => "Google Chrome",
         "edge" => "Microsoft Edge",
         "brave" => "Brave",
@@ -1477,13 +1534,25 @@ mod tests {
     #[test]
     fn account_url_is_limited_to_https_claude_ai() {
         assert_eq!(
-            validate_claude_url("https://claude.ai/chat/abc").unwrap(),
+            validate_chat_url("https://claude.ai/chat/abc").unwrap(),
             "https://claude.ai/chat/abc"
         );
-        assert!(validate_claude_url("http://claude.ai/").is_err());
-        assert!(validate_claude_url("https://example.com/").is_err());
-        assert!(validate_claude_url("https://user:pass@claude.ai/").is_err());
-        assert!(validate_claude_url("not a url").is_err());
+        assert!(validate_chat_url("http://claude.ai/").is_err());
+        assert!(validate_chat_url("https://example.com/").is_err());
+        assert!(validate_chat_url("https://user:pass@claude.ai/").is_err());
+        assert!(validate_chat_url("not a url").is_err());
+        for host in [
+            "chatgpt.com",
+            "gemini.google.com",
+            "copilot.microsoft.com",
+            "www.perplexity.ai",
+            "grok.com",
+            "chat.deepseek.com",
+            "chat.mistral.ai",
+        ] {
+            assert!(validate_chat_url(&format!("https://{host}/")).is_ok());
+        }
+        assert!(validate_chat_url("https://chatgpt.com.example.org/").is_err());
         assert_eq!(
             validate_profile_launch_url("https://example.com/").unwrap(),
             "https://example.com/"

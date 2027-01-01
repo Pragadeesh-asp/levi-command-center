@@ -93,7 +93,7 @@ function App() {
   useEffect(() => { localStorage.setItem('levi.voice.name', voiceName) }, [voiceName])
   useEffect(() => { localStorage.setItem('levi.voice.rate', String(speechRate)) }, [speechRate])
   // oxlint-disable-next-line react/set-state-in-effect -- Connect to the persisted SQLite workspace at startup.
-  useEffect(() => { void getDatabase().then(setDb).catch(e => setDbError(errorMessage(e))) }, [])
+  useEffect(() => { void getDatabase().then(async db => { try { await invoke('sync_levi_spaces') } catch (error) { console.warn('Space sync failed',error) } setDb(db) }).catch(e => setDbError(errorMessage(e))) }, [])
   // Reminders and auto-assignment now run in the Rust core; pass its events on to the pages that listen.
   useEffect(() => {
     let disposed = false

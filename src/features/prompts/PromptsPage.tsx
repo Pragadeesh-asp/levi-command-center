@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { atLimit } from './websiteReadings'
+import { AutomaticUsage } from './AutomaticUsage'
 import { WebsiteUsage } from './WebsiteUsage'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Check, ExternalLink, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
@@ -116,6 +117,7 @@ export function PromptsPage() {
       {next && <button type="button" className="button-primary" onClick={() => void openOne(next)}><ExternalLink size={15}/> Open next prompt</button>}</div>
     {(error || board.problem) && <div className="inline-error" role="alert">{error || board.problem}</div>}{notice && <div className="inline-notice" role="status">{notice}</div>}
 
+    <AutomaticUsage provider={provider} spaces={spaces}/>
     {provider !== 'Claude' ? <WebsiteUsage key={provider} provider={provider} spaces={spaces}/> :
     <section className="panel prompts-limits" aria-label="Claude limits">
       <h2>Claude limits</h2>

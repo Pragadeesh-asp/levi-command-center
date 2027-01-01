@@ -390,7 +390,9 @@ pub async fn open_prompt(
 }
 
 /// Only ever this one address.
-fn open_new_chat() -> Result<(), String> { open_chat(NEW_CHAT) }
+fn open_new_chat() -> Result<(), String> {
+    open_chat(NEW_CHAT)
+}
 
 #[tauri::command]
 pub fn open_provider(provider: String) -> Result<(), String> {

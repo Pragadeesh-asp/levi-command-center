@@ -58,3 +58,6 @@
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none;
   font-style: normal; font-size: 13px; font-weight: 700; color: var(--levi-gunmetal);
 }
+
+.app-tile-mark.vault { color:#0c0c0c; background:#ffe600; font-weight:900; }
+.app-switcher-panel { max-height:calc(100dvh - 90px); overflow-y:auto; }

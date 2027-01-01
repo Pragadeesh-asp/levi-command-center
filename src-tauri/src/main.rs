@@ -12,6 +12,7 @@ mod browser;
 mod db;
 mod ecosystem;
 mod handoffs;
+mod integrations;
 mod intelligence;
 mod levi_os;
 mod prompts;
@@ -263,6 +264,10 @@ fn main() {
             reminders::set_reminder_notifications_enabled,
             reminders::get_reminder_notifications_enabled,
             reminders::start_reminder_scheduler,
+            integrations::sync_levi_spaces,
+            integrations::open_levi_vault,
+            integrations::send_to_vault,
+            integrations::ai_website_counts,
             ecosystem::get_ecosystem,
             ecosystem::import_browser_tasks,
             ecosystem::save_levi_os,

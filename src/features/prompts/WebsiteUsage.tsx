@@ -43,7 +43,7 @@ export function WebsiteUsage({provider, spaces}: {
   }
   return <section className="panel prompts-limits" aria-label={provider + ' website usage'}>
     <h2>{provider} website usage</h2>
-    <p>Record the total shown by your account. These manual readings stay on this PC. For API totals, use Settings → Ecosystem → AI usage by provider.</p>
+    <p>Optional account limit for routing. Manual readings stay separate from the estimates above. For API totals, use Settings → Ecosystem → AI usage by provider.</p>
     {rows.map(row => {
       const meter = read(provider, row.id)
       if (!meter) return null

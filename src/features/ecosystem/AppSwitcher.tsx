@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LayoutGrid } from 'lucide-react'
 import { errorMessage } from '../../lib/database'
-import { getEcosystem, goToSettings, hostOf, openLeviBrowser, openLeviOs, type EcosystemStatus } from './ecosystem'
+import { getEcosystem, goToSettings, hostOf, openLeviBrowser, openVault, openLeviOs, type EcosystemStatus } from './ecosystem'
 import './ecosystem.css'
 
 /** Top-bar switcher for the three LEVI apps, with each app's live state. */
@@ -26,7 +26,7 @@ export function AppSwitcher() {
   }
 
   const browser = status?.browser
-  const browserLine = !browser ? 'Checking…' : browser.launchable ? `Version ${browser.version} · ${browser.spaces.length} Space${browser.spaces.length === 1 ? '' : 's'}` : browser.problem ?? 'Not available'
+  const browserLine = !browser ? 'Checking…' : browser.launchable ? `${browser.version || 'Installed'} · ${browser.spaces.length} Space${browser.spaces.length === 1 ? '' : 's'}` : browser.problem ?? 'Not available'
   const osReady = Boolean(status?.leviOsUrl && status?.leviOsSpace)
   const osLine = !status ? 'Checking…' : status.leviOsUrl ? `${hostOf(status.leviOsUrl)}${status.leviOsSpace ? '' : ' · choose a Space in Settings'}` : 'Not set up yet'
 
@@ -37,6 +37,8 @@ export function AppSwitcher() {
       <div className="app-tile current"><span className="app-tile-mark cc" aria-hidden="true">C</span><div><strong>Command Center</strong><small>This app</small></div><span className="app-tile-here">Here</span></div>
       <div className="app-tile"><span className="app-tile-mark browser" aria-hidden="true">B</span><div><strong>LEVI Browser</strong><small>{browserLine}</small></div>
         <button type="button" className="button-secondary" disabled={!browser?.launchable} onClick={() => void run(openLeviBrowser, 'LEVI Browser was asked to come forward.')}>Open</button></div>
+      <div className="app-tile"><span className="app-tile-mark vault" aria-hidden="true">lV</span><div><strong>LEVI Vault</strong><small>{status?.vaultInstalled ? 'Capture and saved links' : 'Install Vault for this user'}</small></div>
+        <button type="button" className="button-secondary" disabled={!status?.vaultInstalled} onClick={() => void run(openVault, 'Vault is opening.')}>Open</button></div>
       <div className="app-tile"><span className="app-tile-mark os" aria-hidden="true">L</span><div><strong>LEVI Leveling</strong><small>{osLine}</small></div>
         {osReady && status
           ? <button type="button" className="button-secondary" disabled={!browser?.launchable} onClick={() => void run(() => openLeviOs(status), 'LEVI Leveling is opening in LEVI Browser.')}>Open</button>
