@@ -1,6 +1,6 @@
 [package]
 name = "levi-command-center"
-version = "0.3.1"
+version = "0.3.2"
 description = "Local-first AI account operations"
 authors = ["LEVI Command Center"]
 edition = "2021"

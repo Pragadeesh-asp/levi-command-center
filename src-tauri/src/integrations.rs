@@ -134,17 +134,7 @@ fn load_counts(dir: &Path) -> Result<Vec<Count>, String> {
         .map_err(|_| "Unreadable AI usage report.")?;
     rows.retain(|r| {
         valid_space_id(&r.space_id)
-            && matches!(
-                r.provider.as_str(),
-                "Claude"
-                    | "ChatGPT"
-                    | "Gemini"
-                    | "Copilot"
-                    | "Perplexity"
-                    | "Grok"
-                    | "DeepSeek"
-                    | "Mistral"
-            )
+            && known_provider(&r.provider)
             && r.day.len() == 10
             && r.day.bytes().all(|c| c.is_ascii_digit() || c == b'-')
             && r.input < 1_000_000_000
@@ -159,9 +149,94 @@ pub fn ai_website_counts(app: AppHandle) -> Result<Vec<Count>, String> {
     load_counts(&ecosystem_dir(&app)?)
 }
 
+fn known_provider(provider: &str) -> bool {
+    matches!(
+        provider,
+        "Claude"
+            | "ChatGPT"
+            | "Gemini"
+            | "Copilot"
+            | "Perplexity"
+            | "Grok"
+            | "DeepSeek"
+            | "Mistral"
+    )
+}
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Credit {
+    provider: String,
+    space_id: String,
+    kind: String,
+    value: f64,
+    total: Option<f64>,
+    seen_at: u64,
+}
+
+fn load_credits(dir: &Path, now: u64) -> Result<Vec<Credit>, String> {
+    let file = dir.join("ai-credits.json");
+    let meta = match fs::symlink_metadata(&file) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(e.to_string()),
+        Ok(m) => m,
+    };
+    if !meta.is_file() || meta.len() > 512_000 {
+        return Err("Invalid credit report.".into());
+    }
+    let mut rows: Vec<Credit> = serde_json::from_slice(&fs::read(file).map_err(|e| e.to_string())?)
+        .map_err(|_| "Unreadable AI credit report.")?;
+    rows.retain(|r| {
+        valid_space_id(&r.space_id)
+            && known_provider(&r.provider)
+            && matches!(r.kind.as_str(), "used" | "remaining")
+            && (0.0..=1e9).contains(&r.value)
+            && r.total.is_none_or(|n| n > 0.0 && n <= 1e9 && n >= r.value)
+            && r.seen_at <= now
+            && now - r.seen_at < 86_400_000
+    });
+    rows.sort_by_key(|r| std::cmp::Reverse(r.seen_at));
+    Ok(rows)
+}
+
+#[tauri::command]
+pub fn ai_website_credits(app: AppHandle) -> Result<Vec<Credit>, String> {
+    let now = std::time::UNIX_EPOCH
+        .elapsed()
+        .map_err(|e| e.to_string())?
+        .as_millis() as u64;
+    load_credits(&ecosystem_dir(&app)?, now)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn credit_readings_must_be_recent_valid_and_from_known_sites() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = 100_000_000_u64;
+        let file = dir.path().join("ai-credits.json");
+        assert!(load_credits(dir.path(), now).unwrap().is_empty());
+        let valid = serde_json::json!({"provider":"Grok","spaceId":"alpha","kind":"remaining","value":1.5,"total":20,"seenAt":now});
+        let mut rows = vec![valid.clone()];
+        for (field, bad) in [
+            ("seenAt", "0"),
+            ("seenAt", "100000001"),
+            ("value", "-1"),
+            ("total", "1"),
+            ("provider", "\"Fake\""),
+            ("kind", "\"tokens\""),
+        ] {
+            let mut row = valid.clone();
+            row[field] = serde_json::from_str(bad).unwrap();
+            rows.push(row);
+        }
+        fs::write(&file, serde_json::to_vec(&rows).unwrap()).unwrap();
+        assert_eq!(load_credits(dir.path(), now).unwrap().len(), 1);
+        let mut extra = valid;
+        extra["text"] = "chat".into();
+        fs::write(&file, serde_json::to_vec(&vec![extra]).unwrap()).unwrap();
+        assert!(load_credits(dir.path(), now).is_err());
+    }
     #[tokio::test]
     async fn sync_preserves_ids_and_marks_missing_spaces_unavailable() {
         let pool = sqlx::sqlite::SqlitePoolOptions::new()

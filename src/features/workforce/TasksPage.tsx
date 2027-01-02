@@ -78,9 +78,11 @@ export function TasksPage({ db }: { db: Database }) {
   useEffect(() => { void reload().catch(e => setError(errorMessage(e))); void invoke<boolean>('get_auto_assignment').then(setAutoAssign).catch(e => setError(errorMessage(e))) }, [reload])
   useEffect(() => {
     const onAssignment = (event: Event) => { const result = (event as CustomEvent<{taskTitle:string;accountName:string}>).detail; setNotice(`Automatically assigned “${result.taskTitle}” to ${result.accountName}. Work has not been started.`); void reload() }
+    const imported=()=>void reload().catch(e=>setError(errorMessage(e)))
+    window.addEventListener('levi:browser-import',imported)
     const onQueueError = (event: Event) => setError(`Automatic assignment failed: ${(event as CustomEvent<string>).detail}`)
     window.addEventListener('levi:queue-assignment', onAssignment); window.addEventListener('levi:queue-error', onQueueError)
-    return () => { window.removeEventListener('levi:queue-assignment', onAssignment); window.removeEventListener('levi:queue-error', onQueueError) }
+    return () => { window.removeEventListener('levi:browser-import',imported); window.removeEventListener('levi:queue-assignment', onAssignment); window.removeEventListener('levi:queue-error', onQueueError) }
   }, [reload])
   const visible = useMemo(() => tasks.filter(task => (statusFilter === 'all' || queueStatus(task, tasks) === statusFilter) && `${task.title} ${task.project_name ?? ''} ${task.account_name ?? ''} ${task.description}`.toLowerCase().includes(search.toLowerCase())), [tasks, statusFilter, search])
   const availabilityReason = (account: Option) => account.status !== 'idle' ? `Account is ${label(account.status ?? 'unknown')}` : account.browser_status !== 'available' ? `Browser is ${label(account.browser_status ?? 'unknown')}` : account.profile_status !== 'available' ? `Profile is ${label(account.profile_status ?? 'unknown')}` : account.active_task ? `Assigned to ${account.active_task}` : ''

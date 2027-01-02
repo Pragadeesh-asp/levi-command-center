@@ -1,0 +1,56 @@
+/* A narrow, masked reflection stays on the rim. The card surface, hit area
+   and content retain the original LEVI elevation, corners and palette. */
+@property --levi-flow {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 24deg;
+}
+@keyframes levi-mercury {
+  from { --levi-flow:24deg; background-position:0% 0%,50% 50% }
+  to { --levi-flow:384deg; background-position:100% 0%,50% 50% }
+}
+:where(.cy-card,.panel,.metric-card,.account-card,.profile-card,.browser-card,.task-card,.reminder-card,.handoff-card,.ai-chat-panel,.button-primary,.cy-chip-on) {
+  position: relative;
+}
+:where(.cy-card,.panel,.metric-card,.account-card,.profile-card,.browser-card,.task-card,.reminder-card,.handoff-card,.ai-chat-panel,.button-primary,.cy-chip-on)::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  z-index:1;
+  padding:2px;
+  background:
+    repeating-linear-gradient(108deg, transparent 0%, #ffffffcd 5%, #d0e9ff80 6%, transparent 10%, transparent 25%) 0 0 / 200% 100%,
+    conic-gradient(from var(--levi-flow), #74859e, #faffff 6%, #91bfff 8%, #324871 11%, #9aabc5 13%, white 18%, #c5d2e5 24%, #526280 30%, #f5faff 37%, #7398d7 40%, #203260 42%, #aabdda 45%, #fff 51%, #6e7c99 60%, #d9e2ff 65%, #fff 68%, #4468af 72%, #96a8ca 74%, #fff 85%, #8192ae 89%, #fff 94%, #74859e);
+  mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  mask-composite:exclude;
+}
+:where(.cy-card,.panel,.metric-card,.account-card,.profile-card,.browser-card,.task-card,.reminder-card,.handoff-card,.ai-chat-panel,.button-primary,.cy-chip-on):is(:hover,:focus-within)::before {
+  padding:2.5px;
+  filter:brightness(1.12) saturate(1.35);
+}
+:is(.cy-card,.panel,.profile-card,.account-card,.browser-card,.ai-chat-panel) {
+  box-shadow: var(--cy-raised),0 0 7px 1px #a6ceff94, inset 0 0 8px #fbfdffcc !important;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduce-motion="on"]) .levi-flow-visible::before {
+    animation: levi-mercury 9s linear infinite;
+  }
+  html:not([data-reduce-motion="on"]) .levi-flow-visible:nth-child(even)::before { animation-delay:-3.8s; animation-direction:reverse }
+  html:not([data-reduce-motion="on"]) .levi-flow-visible:nth-child(3n)::before { animation-delay:-6.3s }
+}
+@media (forced-colors:active) {
+  .levi-flow-visible::before { display:none }
+}
+.credit-head,.credit-head h2,.credit-head label,.inbox-switch {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.credit-head { justify-content:space-between }
+.credit-head label,.inbox-switch { cursor:pointer; font-size:14px }
+.credit-head input,.inbox-switch input { accent-color:var(--cy-blue); width:16px; height:16px }
+.credit-row { display:grid; grid-template-columns:minmax(85px,1fr) 2fr auto minmax(90px,auto); gap:16px; align-items:center; margin:12px 0; font-size:14px }
+.credit-row progress { width:100%; accent-color:var(--cy-blue); height:10px }
+.credit-row small { text-align:end; font-variant-numeric:tabular-nums }
+.credit-panel p { margin:10px 0 0 }
+@media(max-width:780px) { .credit-row { grid-template-columns:1fr 1fr; gap:6px } }

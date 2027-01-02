@@ -93,6 +93,30 @@ describe('prompts', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('change_prompts', { input: { action: 'edit', id: 'aaaaaaaa-1', text: 'First question', spaceId: null } }))
   })
+  it('routes an Any Space prompt away from an observed zero and leaves pinned Spaces unchanged',async()=>{
+    board=together
+    const credit={provider:'ChatGPT',spaceId:'alpha',kind:'remaining',value:0,total:10,seenAt:Date.now()}
+    const spaceCalls:string[]=[]
+    invoke.mockImplementation(async (command:string,args?:{spaceId?:string})=>{
+      if(command==='ai_website_credits')return [credit]
+      if(command==='ai_website_counts')return []
+      if(command==='open_in_levi_browser')spaceCalls.push(args?.spaceId??'')
+      return board
+    })
+    render(<PromptsPage/>)
+    const user=userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Destination'),'ChatGPT')
+    await screen.findByText('0 of 10 remaining')
+    const toggle=screen.getByRole('checkbox',{name:/Skip empty Spaces/})
+    await user.click(toggle)
+    await user.click(screen.getByRole('button',{name:'Open next prompt'}))
+    await waitFor(()=>expect(spaceCalls).toEqual(['beta']))
+    board={...together,prompts:[{...together.prompts[0],spaceId:'alpha'}]}
+    await user.click(screen.getByRole('button',{name:'Open next prompt'}))
+    await waitFor(()=>expect(spaceCalls).toEqual(['beta','beta']))
+    await user.click(screen.getByRole('button',{name:'Open next prompt'}))
+    await waitFor(()=>expect(spaceCalls).toEqual(['beta','beta','alpha']))
+  })
   it('says how long is left', () => {
     expect([timeLeft(60, 0), timeLeft(7200 + 840, 0), timeLeft(90_000, 0)]).toEqual(['1m', '2h 14m', '1d 1h'])
     expect(new Date(localInput(soon)).getTime()).toBe(Math.floor(soon / 60) * 60_000)

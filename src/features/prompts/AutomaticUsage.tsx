@@ -45,6 +45,6 @@ export function AutomaticUsage({provider,spaces}:{provider:string;spaces:{id:str
         <strong>{item.name} · ≈ {(item.input+item.output).toLocaleString()} tokens</strong>
         <span>{item.input.toLocaleString()} input · {item.output.toLocaleString()} output · {item.turns} {item.turns===1?'prompt':'prompts'}</span>
       </div>):<p>No sends observed {all?'in the last 30 days':'today'} in this browser.</p>}
-    <small>LEVI Browser 0.4.1 estimates new chat text on this PC. Private windows are excluded. Unrecognized layouts may miss replies. API totals and account limits are separate.</small>
+    <small>LEVI Browser estimates new chat text on this PC. Private windows are excluded. Unrecognized layouts may miss replies. API totals and account limits are separate.</small>
   </section>
 }

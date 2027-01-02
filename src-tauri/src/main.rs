@@ -268,6 +268,7 @@ fn main() {
             integrations::open_levi_vault,
             integrations::send_to_vault,
             integrations::ai_website_counts,
+            integrations::ai_website_credits,
             ecosystem::get_ecosystem,
             ecosystem::import_browser_tasks,
             ecosystem::save_levi_os,

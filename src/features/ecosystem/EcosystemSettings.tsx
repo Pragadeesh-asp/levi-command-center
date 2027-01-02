@@ -4,6 +4,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { getDatabase, errorMessage } from '../../lib/database'
 import { getEcosystem, openLeviOs, openLeviBrowser, openVault, saveLeviOs, type EcosystemStatus } from './ecosystem'
 import './ecosystem.css'
+import { importInbox } from './useBrowserInbox'
+import { InboxSwitch } from './InboxSwitch'
 
 /** Settings card that connects Command Center with LEVI Browser and LEVI Leveling. */
 export function EcosystemSettings() {
@@ -52,7 +54,7 @@ export function EcosystemSettings() {
   }
   async function importTasks() {
     setBusy(true)
-    try { const n = await invoke<number>('import_browser_tasks'); setMessage(n ? 'Added ' + n + ' browser links to the backlog.' : 'No new links waiting.') }
+    try { const n = await importInbox(); setMessage(n ? 'Added ' + n + ' browser links to the backlog.' : 'No new links waiting.') }
     catch (cause) { setError(errorMessage(cause)) } finally { setBusy(false) }
   }
   const browser = status?.browser
@@ -97,6 +99,7 @@ export function EcosystemSettings() {
       <button className="button-secondary" disabled={busy} onClick={importTasks}>Import browser tasks</button>
       <button className="button-secondary" onClick={refreshUsage}>AI usage by provider</button>
     </div>
+    <InboxSwitch/>
     {usage.map(row => <small key={row.provider + ':' + row.model}>{row.provider} · {row.model} · {row.tokens?.toLocaleString() ?? 'Unknown'} tokens · {row.reported}/{row.calls} calls reported</small>)}
     {message && <small role="status">{message}</small>}
     {error && <div className="inline-error" role="alert">{error}</div>}

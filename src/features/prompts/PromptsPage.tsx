@@ -1,3 +1,5 @@
+import { CreditMeter } from './CreditMeter'
+import { exhausted, readCredits, routeKey } from './credits'
 import { invoke } from '@tauri-apps/api/core'
 import { atLimit } from './websiteReadings'
 import { AutomaticUsage } from './AutomaticUsage'
@@ -55,16 +57,15 @@ export function PromptsPage() {
   const spaces = browser.launchable ? browser.spaces : []
   const open = board.prompts.filter(prompt => prompt.state !== 'sent'), sent = board.prompts.filter(prompt => prompt.state === 'sent')
   const spaceName = (id: string | null) => id ? browser.spaces.find(item => item.id === id)?.name ?? 'Another Space' : 'Any Space'
-  /** A prompt for any Space goes to one that has no limit now. */
-  const target = (prompt: Prompt) => {
-    if (!spaces.length) return null
-    const own = spaces.find(item => item.id === prompt.spaceId)
-    return (own ?? spaces.find(item => !limits.some(limit => limit.spaceId === item.id)) ?? spaces[0]).id
-  }
   const openOne = (prompt: Prompt) => run(async () => {
+    // Re-read when opening. A cached panel must never move a pinned prompt.
+    const skipEmpty = !prompt.spaceId && spaces.length && localStorage.getItem(routeKey)==='1'
+    const credits = skipEmpty ? await readCredits() : []
+    const available=spaces.filter(s=>!exhausted(credits,provider,s.id))
+    if(!available.length && spaces.length) throw Error('All Spaces report zero credits. Refresh the credit menu or choose a specific Space.')
+    if(prompt.spaceId && !available.some(s=>s.id===prompt.spaceId))throw Error('Choose an available Space first.')
     if(provider!=='Claude'){
-      const location = prompt.spaceId ? spaces.find(s=>s.id===prompt.spaceId) : spaces.find(s=>!atLimit(provider,s.id))
-      if(prompt.spaceId && !location) throw Error('Choose an available Space first.')
+      const location = prompt.spaceId ? available.find(s=>s.id===prompt.spaceId) : available.find(s=>!atLimit(provider,s.id))
       if((!location && spaces.length) || atLimit(provider,location?.id ?? '')) {
         throw Error('Your saved ' + provider + ' limit is reached. Check the reading or choose another Space.')
       }
@@ -74,7 +75,8 @@ export function PromptsPage() {
       setNotice('Copied to clipboard. Review and paste in ' + provider + ', then press Send.')
       return changePrompts({action:'state',id:prompt.id,state:'opened'})
     }
-    const where = target(prompt)
+    const where = prompt.spaceId ?? available.find(s=>!limits.some(limit=>limit.spaceId===s.id))?.id ?? null
+    if(!where && spaces.length) throw Error('All available Claude Spaces are at their limit. Check the reset times.')
     if (!where) await navigator.clipboard.writeText(prompt.text)
     const opened = await openPrompt(prompt.id, where)
     setNotice(opened === 'levi-browser' ? `LEVI Browser fills in the prompt in ${spaceName(where)}. Read it there and press Send.` : 'The prompt is copied and Claude is opening. Press Ctrl+V there, then Send.')
@@ -117,6 +119,7 @@ export function PromptsPage() {
       {next && <button type="button" className="button-primary" onClick={() => void openOne(next)}><ExternalLink size={15}/> Open next prompt</button>}</div>
     {(error || board.problem) && <div className="inline-error" role="alert">{error || board.problem}</div>}{notice && <div className="inline-notice" role="status">{notice}</div>}
 
+    <CreditMeter provider={provider} spaces={spaces}/>
     <AutomaticUsage provider={provider} spaces={spaces}/>
     {provider !== 'Claude' ? <WebsiteUsage key={provider} provider={provider} spaces={spaces}/> :
     <section className="panel prompts-limits" aria-label="Claude limits">

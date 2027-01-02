@@ -556,7 +556,7 @@ mod tests {
     }
 }
 
-/// Manual import only. Each browser handoff has a stable ID so a retry cannot duplicate a task.
+/// Manual and opt-in background imports. Each browser handoff has a stable ID so a retry cannot duplicate a task.
 #[tauri::command]
 pub async fn import_browser_tasks(app: AppHandle) -> Result<u32, String> {
     let dir = ecosystem_dir(&app)?.join("task-inbox");

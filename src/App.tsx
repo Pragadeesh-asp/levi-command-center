@@ -38,6 +38,8 @@ import './desktop-overhaul.css'
 import './levi-carbon.css'
 import './levi-nav.css'
 import './levi-cyber.css'
+import './metal.css'
+import { useBrowserInbox } from './features/ecosystem/useBrowserInbox'
 
 const MarkdownMessage = lazy(() => import('./features/intelligence/MarkdownMessage'))
 // Each page loads the first time it is opened, keeping the start-up bundle small.
@@ -83,6 +85,7 @@ function App() {
   const [history, setHistory] = useState<string[]>([])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [toast, setToast] = useState('')
+  useBrowserInbox(!!db,setToast)
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 3500); return () => window.clearTimeout(timer) }, [toast])
   const [assistantSize, setAssistantSize] = useState<SheetSize>('half')
   const activeRef = useRef('Overview')

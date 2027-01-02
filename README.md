@@ -2,13 +2,20 @@
 
 Organize projects, tasks, reminders, browser profiles, AI accounts, prompts and handoffs on Windows. The desktop app works on its own.
 
-**[Download 0.3.1 for Windows x64](https://github.com/Pragadeesh-asp/levi-command-center/releases/download/v0.3.1/LEVI-Command-Center-0.3.1-Windows-x64-Setup.exe)** · [SHA-256 checksums](https://github.com/Pragadeesh-asp/levi-command-center/releases/download/v0.3.1/SHA256SUMS.txt)
+**[Download 0.3.2 for Windows x64](https://github.com/Pragadeesh-asp/levi-command-center/releases/download/v0.3.2/LEVI-Command-Center-0.3.2-Windows-x64-Setup.exe)** · [SHA-256 checksums](https://github.com/Pragadeesh-asp/levi-command-center/releases/download/v0.3.2/SHA256SUMS.txt)
 
 The installer runs for your Windows account. It is unsigned and Windows may show an unknown-publisher warning. Verify the checksum and source before opening it. Keep Windows protections enabled. Quit any existing instance from the tray before updating. Closing the window normally leaves reminders active in the tray.
 
+## New in Windows 0.3.2
+
+- **Prompts** shows credit readings separately from estimated chat tokens. Open a provider's credit or usage menu in Browser 0.4.3. A supported visible label reports credits used or remaining, the time observed and the total when available. A missing reading is unknown. The view marks readings older than 15 minutes and excludes them after a day.
+- Turn on **Skip empty Spaces for new prompts** to avoid a recently observed zero credit balance on **Any Space** prompts. A named Space stays selected. You always review the prompt and press Send.
+- Turn on automatic import in **Settings → LEVI ecosystem** to bring links explicitly sent from Browser into the task backlog. While Command Center is visible, the inbox is checked every 15 seconds and when you return. It ignores duplicate handoffs. Nothing starts a task or opens a link automatically.
+- Silver highlights move around visible cards and primary buttons. Reduce motion in Settings or Windows to keep the edges still.
+
 ## Use LEVI Browser and Vault
 
-1. Start [LEVI Browser 0.4.1](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.1) once. Open **Browser Profiles** in Command Center. LEVI Spaces appear automatically. **Refresh Spaces** updates names and availability. Select a Space for an account. LEVI Browser handles its own lock prompts.
+1. Start [LEVI Browser 0.4.3](https://github.com/Pragadeesh-asp/levi-browser/releases/tag/v0.4.3) once. Open **Browser Profiles** in Command Center. LEVI Spaces appear automatically. **Refresh Spaces** updates names and availability. Select a Space for an account. LEVI Browser handles its own lock prompts.
 2. Open **Prompts** and choose Claude, ChatGPT, Gemini, Copilot, Perplexity, Grok, DeepSeek or Mistral. Review the prompt before sending. Claude supports filling the composer. Other destinations use the clipboard. Shared prompts are local files.
 3. Right-click a page or link in a regular LEVI tab, choose **Send to Command Center**, then use **Settings → LEVI ecosystem → Import browser tasks**. The same inbox item is imported once. Links can contain private query parameters.
 4. Open Vault from the apps menu or Settings. Send a link from **Settings → LEVI ecosystem**, then review it in **Vault → Capture → Browser inbox**. Each app can run separately.

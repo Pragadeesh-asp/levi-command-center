@@ -66,8 +66,9 @@ export function OverviewPage({ db, onNavigate }: { db: Database; onNavigate: (se
     void invoke<boolean>('get_auto_assignment').then(setAutoAssign).catch(() => setAutoAssign(null))
     const data = window.setInterval(refresh, 60000)
     const clock = window.setInterval(() => setNow(Date.now()), 1000)
+    window.addEventListener('levi:browser-import', refresh)
     window.addEventListener('levi:queue-assignment', refresh)
-    return () => { window.clearInterval(data); window.clearInterval(clock); window.removeEventListener('levi:queue-assignment', refresh) }
+    return () => { window.clearInterval(data); window.clearInterval(clock); window.removeEventListener('levi:browser-import', refresh); window.removeEventListener('levi:queue-assignment', refresh) }
   }, [load])
 
   const seatState = (seat: SeatRow) => {
